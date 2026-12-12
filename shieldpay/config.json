@@ -1,0 +1,69 @@
+{
+  "id": "shieldpay",
+  "name": "ShieldPay",
+  "track": "01 / Payments, Finance & Commerce",
+  "tag": "Private payments, clear control.",
+  "desc": "Create payment requests and manage settlement without publishing sensitive payment details.",
+  "color": "#e9b949",
+  "icon": "↗",
+  "nav": [
+    "Overview",
+    "Payment requests",
+    "Activity"
+  ],
+  "stats": [
+    [
+      "Available balance",
+      "24.80 ZEC",
+      "Illustrative wallet balance"
+    ],
+    [
+      "Open requests",
+      "3",
+      "Awaiting payment"
+    ],
+    [
+      "Settled this month",
+      "18.40 ZEC",
+      "Demo volume"
+    ]
+  ],
+  "section": "Payment requests",
+  "cols": [
+    "Reference",
+    "Amount (ZEC)",
+    "Status"
+  ],
+  "rows": [
+    [
+      "Studio invoice",
+      "2.50",
+      "Pending"
+    ],
+    [
+      "Design retainer",
+      "4.00",
+      "Settled"
+    ],
+    [
+      "Community donation",
+      "0.75",
+      "Settled"
+    ]
+  ],
+  "action": "Create payment request",
+  "fields": [
+    [
+      "Reference",
+      "e.g. Website invoice",
+      "text"
+    ],
+    [
+      "Amount (ZEC)",
+      "0.50",
+      "number"
+    ]
+  ],
+  "status": "Pending",
+  "note": "Production: generate a shielded payment request with a supported wallet; reconcile using appropriate viewing permissions. Never expose spending keys."
+}
