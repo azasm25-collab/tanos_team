@@ -1,0 +1,60 @@
+.auth-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.google-sign-in {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid #747775;
+    border-radius: 4px;
+    background: #fff;
+    color: #1f1f1f;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.google-sign-in:disabled,
+.auth-controls .ghost:disabled {
+    cursor: default;
+    opacity: .65;
+}
+
+.auth-controls [hidden],
+.auth-status:empty {
+    display: none;
+}
+
+.auth-account,
+.auth-status {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.auth-status {
+    flex-basis: 100%;
+    text-align: right;
+}
+
+@media (max-width: 650px) {
+    .app-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .auth-controls {
+        justify-content: flex-start;
+    }
+
+    .auth-status {
+        text-align: left;
+    }
+}
