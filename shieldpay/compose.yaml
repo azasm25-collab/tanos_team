@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shieldpay
+      POSTGRES_DB: shieldpay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shieldpay -d shieldpay"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://shieldpay:${POSTGRES_PASSWORD}@db/shieldpay
+      SHIELDPAY_SECRET: ${SHIELDPAY_SECRET:?Set SHIELDPAY_SECRET in .env}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      SECURE_COOKIE: ${SECURE_COOKIE:-0}
+      ZEBRA_RPC_URL: ${ZEBRA_RPC_URL:-}
+      ZCASH_RPC_URL: ${ZCASH_RPC_URL:-}
+      ZCASH_RPC_USER: ${ZCASH_RPC_USER:-}
+      ZCASH_RPC_PASSWORD: ${ZCASH_RPC_PASSWORD:-}
+      ZALLET_ACCOUNT_UUID: ${ZALLET_ACCOUNT_UUID:-}
+      SHIELDPAY_TESTNET_EMAIL: ${SHIELDPAY_TESTNET_EMAIL:-}
+      ZCASH_CONFIRMATIONS: ${ZCASH_CONFIRMATIONS:-2}
+      ZCASH_POLL_SECONDS: ${ZCASH_POLL_SECONDS:-0}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    build: ./web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  database:

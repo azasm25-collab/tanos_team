@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOrganizer(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function linkOwner(id) {
+      return getAfter(/databases/$(database)/documents/shieldpayLinkOwners/$(id)).data.uid;
+    }
+
+    function isValidProjection(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.amount is int && data.amount > 0 && data.amount <= 2100000000000000
+        && ((data.kind == 'payment' && data.keys().hasOnly(['kind', 'title', 'amount']))
+          || (data.kind == 'goal' && data.keys().hasOnly(['kind', 'title', 'amount', 'received'])
+            && data.received is int && data.received >= 0 && data.received <= 2100000000000000));
+    }
+
+    match /shieldpayOrganizers/{uid}/requests/{id} {
+      allow read, create, update: if isOrganizer(uid);
+    }
+
+    match /shieldpayLinkOwners/{id} {
+      allow create: if signedIn() && id.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /shieldpayPublic/{id} {
+      allow get: if true;
+      allow create, update: if signedIn() && linkOwner(id) == request.auth.uid
+        && isValidProjection(request.resource.data);
+    }
+  }
+}
