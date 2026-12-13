@@ -10,7 +10,7 @@ import jwt
 from sqlalchemy import select, update
 
 from .domain import digest
-from .models import ApiKey, AuthSession, User, now, uid
+from .models import ApiKey, AuthSession, LoginEvent, User, now, uid
 
 COOKIE = "shieldpay_session"
 SESSION_TTL = 12 * 3600
@@ -31,7 +31,7 @@ def verify_password(stored, password):
     return bool(stored and verified)
 
 
-def sign_in(request: Request, response: Response, session, user):
+def sign_in(request: Request, response: Response, session, user, *, record_login=True):
     settings = request.app.state.settings
     session_id, expires = uid(), now() + SESSION_TTL
     current = claims(request)
@@ -40,9 +40,12 @@ def sign_in(request: Request, response: Response, session, user):
         if previous:
             session.delete(previous)
     session.add(AuthSession(id=session_id, owner=user.id, expires=expires))
+    if record_login and user.role == "member":
+        session.add(LoginEvent(owner=user.id))
     session.commit()
     token = jwt.encode({"sub": user.id, "jti": session_id, "exp": expires, "aud": "shieldpay"},
                        settings.secret, algorithm="HS256")
+    response.delete_cookie("shieldpay_workspace", httponly=True, secure=settings.secure_cookie, samesite="strict")
     response.set_cookie(COOKIE, token, max_age=SESSION_TTL, httponly=True, secure=settings.secure_cookie, samesite="strict")
 
 
@@ -69,6 +72,11 @@ def member(user=Depends(viewer)):
     if user.role != "member":
         raise HTTPException(403, "Use a registered account for Testnet.")
     return user
+
+
+def require_mode(settings, user, mode):
+    if mode == "testnet" and (user.role != "member" or (settings.testnet_email and user.email != settings.testnet_email)):
+        raise HTTPException(403, "Use the configured Testnet operator account.")
 
 
 sandbox_bearer = HTTPBearer(auto_error=False, scheme_name="SandboxKey")

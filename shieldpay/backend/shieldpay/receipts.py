@@ -9,6 +9,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
+from .localization import document_amount, document_label
+
 
 def receipt_font():
     candidates = (
@@ -26,12 +28,19 @@ def receipt_font():
 TEXT_FONT = receipt_font()
 
 
-def render_receipt(invoice, details):
+def render_receipt(invoice, details, *, private=True, locale="en"):
+    def label(value):
+        return document_label(value, locale)
+
+    def line(field, value):
+        return f"{label(field)}: {value}"
+
     output = io.BytesIO()
     pdf = canvas.Canvas(output, pagesize=A4)
-    pdf.setTitle("ShieldPay receipt")
-    headline = "ShieldPay / " + ("Demo receipt" if invoice.mode == "demo" else "Testnet receipt")
-    pdf.setFont("Helvetica-Bold", 22)
+    pdf.setTitle(f"ShieldPay {label('receipt')}")
+    mode = "Demo" if invoice.mode == "demo" else "Testnet"
+    headline = f"ShieldPay / {mode} {label('receipt')}"
+    pdf.setFont(TEXT_FONT, 20)
     pdf.drawString(48, 780, headline)
 
     created_at = datetime.fromtimestamp(invoice.created, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -39,10 +48,13 @@ def render_receipt(invoice, details):
     text.setFont(TEXT_FONT, 12)
     text.setLeading(19)
     for line in (
-        f"Invoice: {invoice.title}", f"Recipient: {invoice.recipient}", f"Invoice ID: {invoice.id}",
-        f"Created: {created_at}", f"Requested: {details['amount']} ZEC", f"Received: {details['received']} ZEC",
-        f"Status: {details['status']}", "",
-        "ShieldPay application receipt. Zcash provides on-chain transaction privacy.",
+        line("Invoice", invoice.title), line("Recipient", invoice.recipient),
+        line("Invoice ID", invoice.id) if private else line("Reference", invoice.public_id[:12]),
+        line("Created", created_at),
+        line("Requested", f"{document_amount(details['amount'], locale)} ZEC"),
+        line("Received", f"{document_amount(details['received'], locale)} ZEC"),
+        line("Status", label(details["status"])), "",
+        label("ShieldPay application receipt. Zcash provides on-chain transaction privacy."),
     ):
         for wrapped in simpleSplit(" ".join(line.split()), TEXT_FONT, 12, 490) or [""]:
             text.textLine(wrapped)

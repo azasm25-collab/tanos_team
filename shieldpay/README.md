@@ -1,8 +1,8 @@
-﻿# ShieldPay
+# ShieldPay
 
 **Your money. Your privacy. Your control.**
 
-ShieldPay helps a merchant issue a Zcash invoice, deliver a checkout link, see settlement and share selected financial metrics with an accountant. Demo Mode runs offline after dependency installation. Testnet Mode uses the configured Zebra and Zallet infrastructure.
+ShieldPay helps a merchant issue a Zcash invoice, collect payment through a checkout or register, and share selected financial metrics. Demo Mode runs with local frontend and backend services. Testnet Mode uses the configured Zebra and Zallet infrastructure.
 
 ## Start with Docker Compose
 
@@ -40,8 +40,45 @@ npm.cmd run dev
 
 Open [http://localhost:3000](http://localhost:3000). Use the exact frontend origin set in `APP_ORIGIN` when using a different hostname or port. Set `API_INTERNAL_URL` before building or starting Next.js if the API listens elsewhere. Start a production frontend with `npm.cmd run build` followed by `npm.cmd run start`. Unix shells use `.venv/bin/python`, `export SHIELDPAY_SECRET=...` and `npm`.
 
+Run `alembic upgrade head` against the existing database before deploying upgraded application code. Keep the existing secret and database URL. The new migrations add tables and optional or defaulted columns.
+
+## Marketplace rates, webhooks and assistant
+
+- The wallet can display live [CoinGecko ZEC prices](https://docs.coingecko.com/reference/simple-price) and a [Frankfurter USD/KZT reference rate](https://frankfurter.dev/currencies/). `COINGECKO_API_KEY` accepts a CoinGecko Demo API key if required by the provider. Market quotes have a five-minute validity for creating the invoice. The finalized ZEC amount remains fixed for the invoice lifetime, and conversion rounds up to the nearest zatoshi. Testnet fiat quotes require current rate data. Demo quotes use fixed illustrative rates.
+- `SHIELDPAY_WEBHOOK_ALLOWLIST` enables delivery to exact, operator-approved HTTPS URLs. Register a destination in Developer Hub from a member account and save the one-time signing secret. Verify `ShieldPay-Signature` as `v1=` followed by the hex HMAC-SHA256 of `timestamp + "." + raw_body`. Use `ShieldPay-Timestamp` to reject old requests and `ShieldPay-Event` to deduplicate deliveries. Each retry gets a new timestamp and the same event ID. The API shows attempts and the last HTTP status. Destination ownership, public DNS and egress policy belong to the deployment operator.
+- Set `OPENAI_API_KEY` and `SHIELDPAY_OPENAI_MODEL` to enable OpenAI explanations for members. The assistant asks for consent on each request and sends the last 30 days of aggregate ZEC totals and the workspace mode, with `store: false`. Local analysis and invoice drafts work without these settings. [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+- To enable password recovery, supply `SHIELDPAY_SMTP_HOST`, `SHIELDPAY_SMTP_FROM` and the SMTP credentials if required. The SMTP port defaults to 465 and uses implicit TLS. Reset links use the configured `APP_ORIGIN`, expire after 30 minutes and are single-use. A password reset ends existing sessions and preserves the configured second factor. [OWASP recovery guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
 The earlier Node/Firebase prototype and its launch instructions remain in [LEGACY.md](LEGACY.md). Its storage is independent of the new application.
 
+## Teams and organizations
+
+Every existing account keeps its records and becomes the Owner of its own workspace. Settings lets registered users create an invitation, accept an invitation issued to their email address, and switch workspaces. Send the single-use code directly to the intended recipient. It expires in 24 hours. An Owner or Admin can revoke outstanding invitations and remove memberships within their authority.
+
+| Workspace role | Access |
+|---|---|
+| Owner | All workspace operations, administrator invitations and role changes, report publication, API keys, webhooks and wallet actions |
+| Admin | Invoices, POS, Store, schedules, analytics, exports and local assistant. Can manage Cashiers and Accountants |
+| Cashier | POS invoices, POS-only payment activity, POS receipts and related notifications |
+| Accountant | Read-only invoices, analytics, exports and local assistant |
+
+Account security and notification preferences apply to the signed-in account. Member removal takes effect on subsequent requests. The owner remains fixed for the workspace, so role changes require no transfer of existing records. Public checkout and report URLs retain their capability-based access.
+
+## Payment notifications
+
+Open **Settings → Notification channels** in a registered account. New paid, underpaid, overpaid and expiring invoices can trigger delivery. The worker checks every 30 seconds and saves channel delivery attempts. Invoice expiry reminders are recorded when an unpaid invoice is within one hour of expiry. Automation templates support an optional reminder when a manual invoice is due, separate from automatic Demo invoices. The bell shows historical notices and supports reading individual notices or a page at a time.
+
+- **Email.** Configure the SMTP settings above and enable payment emails in Settings. Select an optional daily UTC hour for a plain-text report covering the previous UTC day. Payment emails contain a status and mode with a link to ShieldPay. Reports include the receipt count and aggregate ZEC. Demo and Testnet are labeled separately. The email address is the registered account address.
+- **Telegram.** Set `SHIELDPAY_TELEGRAM_BOT_TOKEN` and `SHIELDPAY_TELEGRAM_CHATS`, a JSON mapping of lowercase registered email addresses to approved chat IDs. Have the recipient open a chat with the bot and start it before enabling the channel. Use a private chat for account notifications. [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage)
+- **Browser Push.** Set `SHIELDPAY_VAPID_PRIVATE_KEY` to an unpadded base64url P-256 private scalar and `SHIELDPAY_VAPID_SUBJECT` to a contact such as `mailto:ops@example.com`. Use HTTPS outside localhost. In Settings, enable notifications on the current browser and grant permission. The API derives the public key, encrypts subscription details at rest and accepts only supported push service hosts. A user can revoke any of their browser subscriptions in Settings. Rotating the VAPID key requires renewing subscriptions. [PushManager](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe)
+
+To generate a VAPID private scalar locally, run this command from the backend directory and store the output directly as a secret.
+
+```powershell
+.\.venv\Scripts\python.exe -c "from cryptography.hazmat.primitives.asymmetric import ec; from base64 import urlsafe_b64encode; n=ec.generate_private_key(ec.SECP256R1()).private_numbers().private_value; print(urlsafe_b64encode(n.to_bytes(32,'big')).decode().rstrip('='))"
+```
+
+External channels are opt-in and follow the account's own workspace. Payment alerts omit invoice names, amounts, addresses and checkout tokens. Daily email reports deliberately include totals. The delivery history records provider acceptance or failure. Delivery can be retried after interrupted or failed attempts, and a provider may accept a message more than once if its response is lost. Unconfigured channels show setup instructions.
 ## Try the payment flow
 
 1. Launch Demo Mode and open **New invoice**. Use a reference, an amount such as `2.5` and a displayed recipient.
@@ -50,7 +87,7 @@ The earlier Node/Firebase prototype and its launch instructions remain in [LEGAC
 4. The organizer sees the updated status and the transaction on refresh or during the dashboard’s polling cycle. Download the PDF from the settled invoice row.
 5. In **Privacy center**, choose one or more metrics, create a report link, open it in the second browser, then inspect the access log and revoke the link.
 
-A newly launched Demo session adds eight example entries and one pending invoice. Each 12-hour Demo session has its own data. Registered accounts start empty. The USD, EUR and KZT values use fixed illustrative rates. The Testnet dashboard totals confirmed invoice receipts. The external wallet shows the spendable balance.
+A newly launched Demo session includes several months of activity, sample stores and categories, an invoice schedule, and pending, paid and expired invoices. Each 12-hour Demo session has its own data. Registered accounts start empty. The Testnet dashboard totals confirmed invoice receipts. The external wallet shows the spendable balance.
 
 ## Testnet configuration and verification
 
@@ -62,6 +99,8 @@ A newly launched Demo session adds eight example entries and one pending invoice
 
 The adapter uses Zebra `getblockchaininfo`, `getblockhash`, `z_validateaddress` and `z_listunifiedreceivers`, plus Zallet `getwalletstatus`, `z_listaccounts` and `z_listtransactions`. Zallet marks `z_listtransactions` as experimental. Use a dedicated, low-volume account for the 10,000-row scan limit. Periodic checking selects up to 20 invoices per pass and includes invoices expired within the previous 24 hours. The checkout supports manual checks on older invoices. On-chain fees, signing and broadcasting belong to the payer wallet. [Zebra migration guide](https://zebra.zfnd.org/user/zcashd-api-migration-guide.html) · [Zallet RPC](https://zcash.github.io/zallet/rpc/index.html) · [ZIP-316](https://zips.z.cash/zip-0316) · [ZIP-321](https://zips.z.cash/zip-0321)
 
+To publish a Testnet Store, set `SHIELDPAY_TESTNET_STORE_ADDRESSES` to a comma-separated list of up to 100 fresh shielded-only Testnet addresses tracked by the configured watch-only account. Select **Zcash Testnet** in the Store publication form. ShieldPay verifies the address and payment history before reserving its receivers atomically with the order. Replenish the pool with fresh addresses generated outside ShieldPay. Checkout returns an error if it cannot verify and reserve an address. Demo stores use simulated checkout.
+
 Automated tests exercise the reconciliation path with RPC fixtures. A live settlement requires funded external Testnet wallet access and a synchronized Zebra/Zallet deployment.
 
 ## Architecture and database
@@ -72,7 +111,7 @@ Browser ── same-origin /api ── Next.js ── FastAPI ── PostgreSQL 
 Payer browser ── ZIP-321 ── external wallet ── Zcash Testnet
 ```
 
-The [Alembic migration](backend/alembic/versions/0001_initial_schema.py) is the database schema. SQLAlchemy models group data as follows.
+The [Alembic migrations](backend/alembic/versions) version the database schema. SQLAlchemy models group data as follows.
 
 | Tables | Role |
 |---|---|
@@ -82,10 +121,13 @@ The [Alembic migration](backend/alembic/versions/0001_initial_schema.py) is the 
 | `stores`, `products` | Multiple merchant catalogs, with invoice-backed orders |
 | `disclosures`, `disclosure_access` | Selected encrypted report fields, expiry/revocation and timestamp-only access events |
 | `api_keys`, `invoice_templates` | Hashed Demo API credentials and reusable invoice terms |
+| `invoice_events`, `notification_reads`, `login_events` | Status and sign-in history, persistent read state |
+| `store_order_lines`, `store_promotions`, `schedule_runs` | Cart reservations, discounts and recurring Demo invoice history |
+| `webhook_endpoints`, `webhook_deliveries` | Encrypted signing secrets and retry outbox |
 
 Balances and payment records use integer zatoshis. API amounts are strings and currency multiplication uses Decimal. The invoice service uses owner-scoped idempotency keys. ShieldPay serializes Demo credits per invoice and keys Testnet events by invoice, pool, transaction ID and output index. Authentication uses HttpOnly SameSite cookies, server-side logout and revocation, origin validation and an in-process rate limit. The checkout capability exposes the invoice title, recipient, amount, status and payment destination. Private descriptions and report snapshots use authenticated encryption. ShieldPay stores API secrets and disclosure tokens as digests. Protect the database and backups that hold financial query fields, invoice checkout capabilities and account metadata. For shared checkout links, deploy behind HTTPS, set `APP_ORIGIN` to the publicly reachable frontend origin and enable `SECURE_COOKIE=1`.
 
-API endpoints use SQLAlchemy parameterized statements and send sanitized validation errors. Logging records route templates, request IDs and result codes. The local assistant runs deterministic rules against the current owner's records. It does not call any external model. A PDF receipt or shared report is an application artifact. The Zcash protocol provides the shielded transaction's on-chain privacy.
+API endpoints use SQLAlchemy parameterized statements and return sanitized validation errors. Logging records route templates, request IDs and result codes. The local assistant runs deterministic rules against the current owner's records. A PDF receipt or shared report is an application artifact. The Zcash protocol provides shielded outputs' on-chain privacy.
 
 ## API groups
 
@@ -102,6 +144,8 @@ API endpoints use SQLAlchemy parameterized statements and send sanitized validat
 | Developer | `GET/POST /api/keys`, `POST /api/keys/{id}/revoke`, `POST /api/sandbox/invoices` |
 
 Developer Hub displays JavaScript and Python examples and a checkout embed. Sandbox requests require a Demo bearer key and an `Idempotency-Key` header.
+
+Additional routes include `GET /api/checkout/{token}/events`, `GET /api/invoices/{id}/history`, `POST /api/invoices/{id}/cancel`, `GET /api/privacy/score`, `POST /api/disclosures/preview`, `GET /api/rates`, `POST /api/rates/quote`, `GET /api/storefront/{id}`, `POST /api/storefront/{id}/orders`, `POST /api/pos/invoices` and `GET /api/notifications`. Developer Hub includes PHP examples, an interactive Demo API sandbox, and an HTML checkout-button generator.
 
 ## Tests
 
@@ -126,13 +170,14 @@ Keep both services running when executing the Playwright test, which sends the p
 
 | Area | Delivered |
 |---|---|
-| Dashboard | Cash-flow chart, period selection, balance estimates, histories and notifications while the workspace is open |
-| Payments and invoices | Six invoice statuses, QR and checkout links, mail-client sharing, PDF, Demo transfers, Testnet wallet handoff and reconciliation |
-| Merchant / automation | Stores, products, invoice-backed orders, CSV, batch Demo invoices, templates with in-app due dates |
-| Privacy | Shielded/transparent guidance, field-level report sharing, expiry, revocation and access timestamps |
-| Assistant | Local financial questions, simple categorization, reports, forecast from recent net flow, exception flags |
-| Developer | OpenAPI, sandbox keys, per-key request counts, examples and checkout embed |
+| Dashboard | 24-hour to annual and custom UTC periods, comparisons, calendar deadlines, reports in PDF/CSV/XLSX, widget preferences |
+| Payments and invoices | ZEC and fiat quotes, checkout SSE, countdown, partial and excess payments, cancellation, status history, PDF receipts, Testnet reconciliation |
+| Privacy | Privacy Score for report links, disclosure scope, sessions and TOTP, preview, single-use and view-limited sharing, access log and revocation |
+| Store and POS | Public Demo catalogs, cart, images, stock reservations and discounts, touch keypad, QR checkout, receipt and shift summary |
+| Operations and security | In-app notifications, automatic Demo schedules and run history, encrypted TOTP, hashed recovery codes, session revocation and optional SMTP password recovery |
+| Assistant and Developer | Local analyses and drafts, opt-in aggregate explanations, OpenAPI, Demo keys, interactive sandbox and signed webhooks |
+| PWA and languages | Installable production shell with network-only payment data, English, Russian and Kazakh interface, persisted browser-language selection and localized API errors |
 
-Remaining scope includes live FX, Testnet outgoing wallet history, automatic email delivery, webhooks and granular request logs, preflight wallet fees, local viewing-key verification, external AI, automated payouts, multi-recipient sends, payroll and an always-on scheduler for recurring invoices or out-of-app reminders. Merchant payment pages are per order. The Testnet setup is scoped to one configured wallet account and operator.
+Automatic schedules create Demo invoices. Testnet POS requires a fresh shielded address. A public Store can allocate a verified address from the configured Testnet operator's watch-only pool. See the [requirements audit](REQUIREMENTS-AUDIT.md) for code, test evidence and coverage gaps.
 
 See the [three-minute jury script](DEMO.md).

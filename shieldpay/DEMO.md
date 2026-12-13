@@ -4,17 +4,17 @@
 
 “Businesses sending invoices need a clean way to take private payments, track settlement and answer an accountant’s questions. ShieldPay puts that workflow in one place. Your money. Your privacy. Your control.”
 
-Open **Overview** in Demo Mode. Change the period and point to the incoming, outgoing and pending figures. Identify the displayed currency estimates as illustrative.
+Open **Overview** in Demo Mode. Select **Guided demo** and point to income, expenses and the calendar. Change the chart period to 90 days to show the seeded activity. Identify the Demo rates as illustrative.
 
 ## 0:25–1:20 · Invoice to settlement
 
-Choose **New invoice**, enter “Studio design”, `2.5 ZEC` and the recipient, then create the link. Show the QR. Open the checkout in a separate browser session and point out the details the client can see.
+In **Merchant portal**, create a store, add a product with a category and publish the Demo storefront. Open the public link in a separate browser context, add the product to the cart and generate a checkout. For a standalone invoice and a shareable payment QR, use **New invoice** and create a `2.5 ZEC` invoice.
 
-Click **Simulate payment** and show **Confirming**. Click **Confirm demo payment** and show **Paid**. Return to the merchant session, show the history and open the PDF. Say clearly that the payment shown is a simulation.
+Click **Simulate payment** and show the confirmation progress. Click **Confirm demo payment** and show **Paid**. Return to the merchant session, open the notification bell, show the order in analytics, and download the PDF. Identify the payment as a simulation.
 
 ## 1:20–2:05 · Privacy Center
 
-Generate a report link containing only **Total received**. Open it as the recipient, show that single metric, then show the access entry and revoke the link. Reload the public page to demonstrate revocation. Explain that the report is a ShieldPay snapshot and that Zcash protects actual shielded transaction outputs on-chain.
+Choose **Total received** and open **Privacy Preview** to show the disclosed and hidden fields. Create a report link with two views, open it once as the recipient, then show the access journal and revoke the link. Reload the public page to demonstrate revocation. Explain the Privacy Score as a checklist for report access and session hygiene.
 
 ## 2:05–2:45 · Zcash integration
 
@@ -24,4 +24,4 @@ If a funded wallet and synced infrastructure are available before the presentati
 
 ## 2:45–3:00 · Close
 
-Show the Developer Hub briefly. “One API request can issue a checkout link. The merchant can reconcile a payment and disclose just the figures someone needs without handing their wallet keys to ShieldPay.”
+Show **Point of sale** with its keypad and large QR, then open the Developer Hub. “One API request can issue a checkout link. The merchant can reconcile a payment and disclose selected figures while keeping spending keys in their wallet.”

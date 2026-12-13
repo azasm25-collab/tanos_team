@@ -1,4 +1,8 @@
-# ShieldPay
+# ShieldPay Firebase prototype
+
+The current platform runs from [web](web) and [backend](backend). See [README.md](README.md) for its start commands and database migrations.
+
+The commands here run the original standalone prototype and use its own browser, JSON or Firestore data. The legacy entry points keep their original paths so existing prototype records remain accessible.
 
 ## Local development
 
