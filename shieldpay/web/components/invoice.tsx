@@ -92,12 +92,52 @@ export function InvoiceForm({ t, mode, refresh, notify, initial, pos = false, on
   </div>;
 }
 
-export function InvoiceTable({ invoices, t, notify, filter = "", refresh, duplicate }: {
+const QR_DOCTOR_ORIGIN = "https://zec-qr-doctor.vercel.app";
+
+export function InvoiceTable({ invoices, t, notify, filter = "", refresh, duplicate, qrDoctor = false }: {
   invoices: Invoice[]; t: Translate; notify: Notify; filter?: string; refresh: () => Promise<void>;
-  duplicate?: (draft: Prefill) => void;
+  duplicate?: (draft: Prefill) => void; qrDoctor?: boolean;
 }) {
   const [status, setStatus] = useState("");
   const [pending, setPending] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const sent = useRef<{ target: Window; id: string } | null>(null);
+  useEffect(() => {
+    if (!qrDoctor) return;
+    function acknowledged(event: MessageEvent) {
+      const share = sent.current;
+      if (!share || event.origin !== QR_DOCTOR_ORIGIN || event.source !== share.target ||
+          event.data?.type !== "qr-doctor.received.v1" || event.data.id !== share.id) return;
+      sent.current = null;
+      notify(t("Sent to QR Doctor", "QR отправлен в QR Doctor"));
+    }
+    window.addEventListener("message", acknowledged);
+    return () => window.removeEventListener("message", acknowledged);
+  }, [qrDoctor, notify, t]);
+
+  async function shareQr(row: Invoice) {
+    const target = window.opener;
+    if (!target || target.closed) {
+      notify(t("Start from Connect ShieldPay in QR Doctor.", "Откройте ShieldPay через QR Doctor."), true);
+      return;
+    }
+    setSharing(true);
+    try {
+      const invoice = await api<Invoice>("invoices/" + encodeURIComponent(row.id!));
+      const payload = invoice.mode === "demo"
+        ? window.location.origin + "/checkout/" + invoice.public_id
+        : invoice.can_pay ? invoice.uri : null;
+      if (!payload) {
+        notify(t("This invoice has no active payment QR.", "У счёта нет активного QR."), true);
+        return;
+      }
+      const id = crypto.randomUUID();
+      sent.current = { target, id };
+      target.postMessage({ type: "shieldpay.qr.v1", id, payload, mode: invoice.mode }, QR_DOCTOR_ORIGIN);
+    } catch (error) {
+      notify((error as Error).message, true);
+    } finally { setSharing(false); }
+  }
   const [history, setHistory] = useState<{ id: string; events: {status: string; created: number}[] }>();
   const filtered = invoices.filter(row => (!status || row.status === status) &&
     `${row.title} ${row.recipient}`.toLowerCase().includes(filter.trim().toLowerCase()));
@@ -115,7 +155,7 @@ export function InvoiceTable({ invoices, t, notify, filter = "", refresh, duplic
         {history?.id === row.id && <ol className="invoice-history">{history?.events.map((event, index) => <li key={index}>
           <Status value={event.status} t={t}/> <time>{new Date(event.created * 1000).toLocaleString(interfaceLocale())}</time>
         </li>)}</ol>}</td><td>{displayAmount(row.amount, 2)} ZEC</td><td><Status value={row.status} t={t}/></td><td>{date(row.expires)}</td><td>
-        <div className="action-row compact"><Link href={`/checkout/${row.public_id}`} className="text-link">{t("Checkout", "Оплата")} <ArrowUpRight size={13}/></Link>
+        <div className="action-row compact">{qrDoctor && row.id && (row.mode === "demo" || row.can_pay) && <Button disabled={sharing} onClick={() => void shareQr(row)}>{t("Check QR in QR Doctor", "Проверить QR в QR Doctor")}</Button>}<Link href={`/checkout/${row.public_id}`} className="text-link">{t("Checkout", "Оплата")} <ArrowUpRight size={13}/></Link>
           <button title={t("Copy payment link", "Копировать ссылку")} aria-label={t("Copy payment link", "Копировать ссылку")} className="small-button" onClick={() =>
             copy(`${window.location.origin}/checkout/${row.public_id}`).then(() => notify(t("Link copied", "Ссылка скопирована")), e => notify(e.message, true))}><Copy size={15}/></button>
           {row.mode === "testnet" && <Button disabled={!!pending} onClick={async () => {
