@@ -313,7 +313,6 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
       <div className="workspace-label"><span className="workspace-avatar">S</span><div><strong>{t("ShieldPay Workspace", "Кабинет ShieldPay")}</strong><small>{role !== "owner" ? account?.workspace?.name : account?.role === "member" ? t("Personal account", "Личный аккаунт") : t("Demo workspace", "Демо-пространство")}</small></div></div>
       <nav aria-label={t("Workspace navigation", "Навигация")}>
         <p>{t("WORKSPACE", "КАБИНЕТ")}</p>{menu(["overview","wallet","transactions","invoices","merchant","analytics","pos"])}
-        <p>{t("TOOLS", "ИНСТРУМЕНТЫ")}</p>{menu(["privacy","assistant","automation","developer"])}
       </nav>
       <div className="sidebar-bottom">
         <div className="private-note"><span className="icon-box gold"><LockKeyhole size={15}/></span><div><strong>{t("Non-custodial", "Некастодиально")}</strong><small>{t("Your keys stay in your wallet", "Ключи остаются в кошельке")}</small></div></div>
