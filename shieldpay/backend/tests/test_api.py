@@ -36,6 +36,22 @@ def demo(client):
     assert client.post("/api/auth/demo").status_code == 200
 
 
+def test_lightwallet_requires_member(fixture, monkeypatch):
+    from shieldpay import lightwallet
+
+    _, client = fixture
+    path = "/api/wallet/testnet/coins"
+    body = {"address": "tm" + "A" * 33}
+    monkeypatch.setattr(lightwallet, "coins", lambda address: {"coins": [], "height": 42})
+    assert client.post(path, json=body).status_code == 401
+    demo(client)
+    assert client.post(path, json=body).status_code == 403
+    assert client.post("/api/wallet/testnet/broadcast", json={"raw": "050000800a27a726" + "00"*150}).status_code == 403
+    assert client.post("/api/auth/register", json={"email":"wallet@example.org", "password":"long-wallet-password"}).status_code == 201
+    assert client.post(path, json=body).json()["height"] == 42
+    assert client.post(path, json={"address":"t1" + "A"*33}).status_code == 422
+
+
 def invoice(client, headers=None, **updates):
     return client.post("/api/invoices", json={"title": "Studio work", "amount": "2.5", **updates}, headers=headers)
 

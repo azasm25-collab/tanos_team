@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TestnetWallet } from "./testnet-wallet";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -275,6 +276,8 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
   };
   const current = navigation.find(item => item.id === view) ?? navigation[0];
   const feature = { t, mode, notify };
+  const localWallet = mode === "testnet" && role === "owner" && account?.role === "member"
+    && ["wallet", "receive", "send"].includes(view);
   const search = query.toLowerCase().trim();
   const matchingInvoices = search ? workspace?.invoices.filter(item => item.title.toLowerCase().includes(search)).slice(0, 6) : [];
   const menu = (ids: string[]) => navigation.filter(item => ids.includes(item.id) && canOpen(item.id)).map(item => <Link key={item.id}
@@ -316,14 +319,15 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
         <div className="page-heading"><div><h1>{t(current.en,current.ru)}</h1><p>{t(...detail[view])}</p></div>
           {view !== "invoices" && canOpen("invoices") && <Link href="/app/invoices" className={buttonClass("solid")}><Plus size={18}/>{t("New invoice", "Новый счёт")}</Link>}</div>
         {loadingError && <p className="callout error" role="alert">{loadingError}<Button onClick={refresh}>{t("Retry", "Повторить")}</Button></p>}
-        {mode === "testnet" && account && !account.testnet_configured && <p className="callout"><CircleHelp size={18}/>{t("Testnet wallet RPC is not configured on this deployment.", "В этом развёртывании RPC кошелька Testnet не настроен.")}</p>}
+        {mode === "testnet" && account && !account.testnet_configured && !localWallet && <p className="callout"><CircleHelp size={18}/>{t("Shielded invoice tracking needs Zallet.", "Для отслеживания защищённых счетов нужен Zallet.")} <Link className="text-link" href="/app/wallet">{t("Open transparent Testnet wallet", "Открыть прозрачный кошелёк Testnet")}</Link></p>}
         {!canOpen(view) ? <p className="callout">{t("Your workspace role does not allow this page.", "Ваша роль не даёт доступа к этой странице.", "Жұмыс кеңістігіндегі рөліңіз бұл бетке кіруге рұқсат бермейді.")} <Link className="text-link" href={role === "cashier" ? "/app/pos" : "/app/settings"}>{role === "cashier" ? t("Point of sale", "Касса") : t("Settings", "Настройки")}</Link></p> :
         !workspace && view !== "settings" ? <div className="loading-grid" aria-busy="true"><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/></div> :
           <motion.div className="page-content" key={view + mode} initial={reducedMotion ? false : {opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
           {workspace && <>
           {view === "overview" && account?.role === "demo" && mode === "demo" && <DemoGuide t={t}/>}
           {["overview","analytics"].includes(view) && <Overview data={workspace} mode={mode} days={days} setDays={value => { setRange(undefined); setDays(value); }} range={range} setRange={setRange} balanceHidden={balanceHidden} t={t} analyticsOnly={view === "analytics"}/>}
-          {["invoices","receive"].includes(view) && <>
+          {localWallet && <TestnetWallet t={t} notify={notify} />}
+          {["invoices","receive"].includes(view) && !localWallet && <>
             <InvoiceForm key={draftVersion} t={t} mode={mode} refresh={refresh} notify={notify} initial={prefill}/>
             {view === "invoices" && <><label className="filter-label">{t("Search invoices", "Поиск счетов")}<input value={filter} onChange={e => setFilter(e.target.value)} placeholder={t("Title or recipient", "Название или получатель")}/></label>
               <InvoiceTable t={t} notify={notify} refresh={refresh} invoices={workspace.invoices} filter={filter} duplicate={draft => {
@@ -336,14 +340,14 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
               <a className={buttonClass()} href={`/api/export.csv?mode=${mode}`}>CSV</a></div></div>
             <Activity t={t} rows={workspace.transactions.filter(row => row.title.toLowerCase().includes(filter.toLowerCase()) &&
               (direction === "all" || row.amount.startsWith("-") === (direction === "out")))}/></section>}
-          {view === "wallet" && <><section className="surface form-card max-form"><span className="icon-box gold"><Wallet size={22}/></span>
+          {view === "wallet" && !localWallet && <><section className="surface form-card max-form"><span className="icon-box gold"><Wallet size={22}/></span>
             <h2>{mode === "demo" ? t("Demo balance", "Демо-баланс") : t("Confirmed invoice receipts", "Подтверждённые поступления по счетам")}</h2>
             <strong className="big-number">{balanceHidden ? "••••" : displayAmount(workspace.summary.balance,2)} ZEC</strong>
             <p>{mode === "demo" ? t("A simulated balance for this workspace.", "Симулированный баланс кабинета.") : t("The spendable balance and outgoing transfers are shown in your external wallet.", "Доступный баланс и исходящие переводы отображаются во внешнем кошельке.")}</p>
             <div className="action-row"><Link className={buttonClass("solid")} href="/app/receive"><ArrowDownLeft size={17}/>{t("Receive ZEC", "Получить ZEC")}</Link><Link className={buttonClass()} href="/app/send"><ArrowUpRight size={17}/>{t("Send ZEC", "Отправить ZEC")}</Link></div></section>
             <RatesPanel mode={mode} t={t}/>
             <InvoiceTable invoices={workspace.invoices.filter(invoice => invoice.status === "Confirming")} refresh={refresh} notify={notify} t={t}/></>}
-          {view === "send" && <Send {...feature} updated={refresh}/>}
+          {view === "send" && !localWallet && <Send {...feature} updated={refresh}/>}
           {view === "privacy" && <Privacy {...feature}/>}
           {view === "assistant" && <Assistant {...feature} prefill={fillInvoice} external={!!account?.assistant_external} locale={locale}/>}
           {view === "merchant" && <><Merchant {...feature} prefill={fillInvoice}/>

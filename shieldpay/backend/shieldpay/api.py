@@ -37,6 +37,7 @@ from .storefront import configured_pool, product_view, router as storefront_rout
 from .teams import (WORKSPACE_COOKIE, accounting, active_workspace, describe, operations, owner_only,
                     point_of_sale, workspace_read, router as teams_router)
 from .wallet import WalletAdapter, payment_uri
+from . import lightwallet
 from .webhooks import router as webhook_router, send_due
 
 logger = logging.getLogger("shieldpay")
@@ -375,6 +376,16 @@ def create_app(settings=None, wallet=None):
             raise HTTPException(409, "A receipt becomes available after settlement.")
         return Response(render_receipt(invoice, details, private=False, locale=language(request)), media_type="application/pdf",
                         headers={"Content-Disposition": 'attachment; filename="shieldpay-receipt.pdf"'})
+
+    @app.post("/api/wallet/testnet/coins", tags=["Wallet"])
+    def testnet_coins(data: lightwallet.Address, user=Depends(owner_only)):
+        mode_access(user, "testnet")
+        return lightwallet.coins(data.address)
+
+    @app.post("/api/wallet/testnet/broadcast", tags=["Wallet"])
+    def testnet_broadcast(data: lightwallet.Signed, user=Depends(owner_only)):
+        mode_access(user, "testnet")
+        return lightwallet.broadcast(data.raw)
 
     @app.post("/api/wallet/payment-request", tags=["Wallet"])
     async def request_payment(data: SendInput, user=Depends(owner_only)):

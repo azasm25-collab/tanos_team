@@ -1,4 +1,5 @@
 .data/
+*.taz
 /env
 .venv/
 node_modules/

@@ -1,6 +1,7 @@
 .idea/
 **/.venv/
 **/.data/
+**/*.taz
 **/.env*
 shieldpay/env
 **/*.db*

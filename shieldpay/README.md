@@ -4,6 +4,28 @@
 
 ShieldPay helps a merchant issue a Zcash invoice, collect payment through a checkout or register, and share selected financial metrics. Demo Mode runs with local frontend and backend services. Testnet Mode uses the configured Zebra and Zallet infrastructure.
 
+## Transparent Zcash Testnet wallet
+
+Sign in as a registered workspace owner, switch to Testnet and open
+`/app/wallet`. Create a dedicated test wallet or open a ShieldPay `.taz`
+file. The file contains an **unencrypted private key**. Keep it out of
+shared folders and backups accessible to others. Confirm the download
+works by reopening it before receiving funds. Never import a mainnet key.
+
+The wallet uses transparent `tm` addresses only. Anyone can see the address,
+amounts and change. The browser signs v5 transactions for Testnet NU8.
+FastAPI checks the network and forwards signed bytes to
+`testnet.zec.rocks:443` over TLS using lightwalletd. Allow outbound gRPC
+on the backend. The server receives the public address for balance checks.
+No wallet key is sent to Supabase.
+
+Refresh after a block to see confirmed outputs. A submitted TXID is not
+proof of confirmation. Check its status before repeating a transfer.
+The wallet selects up to 50 inputs, charges 5,000 zatoshis per input
+with a minimum of 10,000 and adds change below 1,000 to the fee.
+The wallet balance is independent of invoice analytics. Shielded invoice
+monitoring and the `testnet_configured` flag still refer to Zebra and Zallet.
+
 ## Vercel Services
 
 Import the repository root as one project. Leave build settings on automatic.
