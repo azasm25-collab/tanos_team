@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Connectivity } from "@/components/connectivity";
 import "./style.css";
+import "./shieldpay.css";
 
 export const metadata: Metadata = {
   title: "ShieldPay | Private payments",
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" data-theme="dark"><body><Connectivity/>{children}</body></html>;
+  return <html lang="en" data-theme="light"><body><Connectivity/>{children}</body></html>;
 }
