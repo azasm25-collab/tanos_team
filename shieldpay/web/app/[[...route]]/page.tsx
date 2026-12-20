@@ -7,6 +7,10 @@ const views = new Set(["overview", "wallet", "send", "receive", "transactions", 
 export default async function Page({ params }: { params: Promise<{ route?: string[] }> }) {
   const route = (await params).route ?? [];
   if (route.length === 0) return <ShieldPay view="landing" />;
+  if (route[0] === "qr-doctor") {
+    if (route.length === 1) return <ShieldPay view="invoices" qrDoctor />;
+    if (route.length === 2 && route[1] === "login") return <ShieldPay view="login" qrDoctor />;
+  }
   if (route[0] === "app" && (route.length === 1 || (route.length === 2 && views.has(route[1])))) {
     return <ShieldPay view={route[1] ?? "overview"} />;
   }

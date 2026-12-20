@@ -61,8 +61,10 @@ const detail: Record<string, [string, string]> = {
   receive:["Create a shareable request for an incoming payment.", "Создайте ссылку для входящего платежа."],
 };
 
-export function ShieldPay({ view, token }: { view: string; token?: string }) {
+export function ShieldPay({ view, token, qrDoctor = false }: { view: string; token?: string; qrDoctor?: boolean }) {
   const router = useRouter();
+  const loginRoute = qrDoctor ? "/qr-doctor/login" : "/login";
+  const signedInRoute = qrDoctor ? "/qr-doctor" : "/app/overview";
   const reducedMotion = useReducedMotion();
   const [locale, setLocale] = useState<Locale>("en");
   const [theme, setTheme] = useState("dark");
@@ -122,11 +124,11 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
       if (!active) return;
       pinWorkspace(undefined);
       setAccount(null);
-      if (failure instanceof ApiError && failure.status === 401 && !authentication) router.replace("/login");
+      if (failure instanceof ApiError && failure.status === 401 && !authentication) router.replace(loginRoute);
       else if (!(failure instanceof ApiError && failure.status === 401)) setLoadingError(failure.message);
     });
     return () => { active = false; };
-  }, [router, authentication, publicView]);
+  }, [router, authentication, publicView, loginRoute]);
 
   const refresh = useCallback(async () => {
     const request = ++requestNumber.current;
@@ -146,10 +148,10 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
       previous.current = next; setWorkspace(next); setLoadingError("");
     } catch (failure) {
       if (request !== requestNumber.current) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace("/login");
+      if (failure instanceof ApiError && failure.status === 401) router.replace(loginRoute);
       else { setLoadingError((failure as Error).message); setWorkspace(undefined); }
     }
-  }, [days, mode, notify, range, router, t]);
+  }, [days, mode, notify, range, router, t, loginRoute]);
 
   useEffect(() => {
     if (!account || authentication || publicView) return;
@@ -220,7 +222,7 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
     try {
       if (!account || account.role !== "demo") await api("auth/demo", {});
       localStorage.setItem("shieldpay-mode", "demo");
-      router.push("/app/overview");
+      router.push(signedInRoute);
     } catch (error) { notify((error as Error).message, true); } finally { setBusy(false); }
   };
   const logout = async () => {
@@ -248,7 +250,7 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
       <h1>{view === "register" ? t("Create an account", "Создать аккаунт") : t("Sign in to ShieldPay", "Войти в ShieldPay")}</h1>
       <form method="post" onSubmit={async e => {
         e.preventDefault(); const fields = new FormData(e.currentTarget); setBusy(true);
-        try { await api(`auth/${view}`, {email: fields.get("email"), password: fields.get("password"), code: view === "login" ? fields.get("code") || undefined : undefined}); router.push("/app/overview"); }
+        try { await api(`auth/${view}`, {email: fields.get("email"), password: fields.get("password"), code: view === "login" ? fields.get("code") || undefined : undefined}); router.push(signedInRoute); }
         catch (error) { notify((error as Error).message, true); } finally { setBusy(false); }
       }}><label>{t("Email", "Электронная почта")}<input name="email" type="email" maxLength={254} required autoComplete="email" placeholder="you@example.com"/></label>
         <label>{t("Password", "Пароль")}<input name="password" type="password" minLength={10} maxLength={128} required
@@ -326,7 +328,7 @@ export function ShieldPay({ view, token }: { view: string; token?: string }) {
           {["invoices","receive"].includes(view) && <>
             <InvoiceForm key={draftVersion} t={t} mode={mode} refresh={refresh} notify={notify} initial={prefill}/>
             {view === "invoices" && <><label className="filter-label">{t("Search invoices", "Поиск счетов")}<input value={filter} onChange={e => setFilter(e.target.value)} placeholder={t("Title or recipient", "Название или получатель")}/></label>
-              <InvoiceTable t={t} notify={notify} refresh={refresh} invoices={workspace.invoices} filter={filter} duplicate={draft => {
+              <InvoiceTable t={t} notify={notify} refresh={refresh} invoices={workspace.invoices} filter={filter} qrDoctor={qrDoctor} duplicate={draft => {
                 setPrefill(draft); setDraftVersion(value => value + 1); window.scrollTo({top: 0});
               }}/></>}
           </>}
