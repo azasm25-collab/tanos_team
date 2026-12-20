@@ -19,7 +19,9 @@ Configure the following in the project's environment settings before deploying.
   Percent-encode the password. The backend selects the existing `shieldpay` schema.
 - `SHIELDPAY_SECRET` must match the secret that encrypted the database records.
   For the local launcher this defaults to the contents of `shieldpay/.data/supabase.secret`.
-- Set `APP_ORIGIN` to the exact public HTTPS origin and `SECURE_COOKIE=1`.
+- Set `SECURE_COOKIE=1` and enable Vercel system environment variables.
+  The backend uses the production project domain or the individual preview URL.
+  Set `APP_ORIGIN` only to override that URL with an explicit origin.
   Use separate preview credentials, database and origin for preview deployments.
 - Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`
   and a rotated `SUPABASE_SECRET_KEY` for the Next.js auth endpoint.

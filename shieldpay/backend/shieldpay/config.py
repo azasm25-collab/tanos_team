@@ -45,15 +45,21 @@ class Settings:
         if len(secret.encode()) < 32:
             raise RuntimeError("Set SHIELDPAY_SECRET to at least 32 bytes.")
         default_db = Path(__file__).resolve().parents[1] / "shieldpay-local.db"
+        origin = os.getenv("APP_ORIGIN", "").strip().rstrip("/")
         if os.getenv("VERCEL") == "1":
             if not os.getenv("DATABASE_URL", "").startswith("postgresql+psycopg://"):
                 raise RuntimeError("Set DATABASE_URL with the postgresql+psycopg:// driver.")
-            if not os.getenv("APP_ORIGIN"):
-                raise RuntimeError("Set APP_ORIGIN to the public ShieldPay origin.")
+            if not origin:
+                host = os.getenv("VERCEL_URL")
+                if os.getenv("VERCEL_ENV") == "production":
+                    host = os.getenv("VERCEL_PROJECT_PRODUCTION_URL") or host
+                if not host:
+                    raise RuntimeError("Enable Vercel system environment variables or set APP_ORIGIN.")
+                origin = f"https://{host}"
         return cls(
             os.getenv("DATABASE_URL", f"sqlite:///{default_db.as_posix()}"),
             secret,
-            os.getenv("APP_ORIGIN", "http://localhost:3000").rstrip("/"),
+            origin or "http://localhost:3000",
             os.getenv("SECURE_COOKIE") == "1",
             os.getenv("ZCASH_RPC_URL", ""),
             os.getenv("ZCASH_RPC_USER", ""),
