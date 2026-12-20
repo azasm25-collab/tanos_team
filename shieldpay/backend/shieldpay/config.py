@@ -63,6 +63,14 @@ class Settings:
 
 def database(settings):
     engine = create_engine(settings.database, pool_pre_ping=True)
+    if engine.dialect.name == "postgresql" and os.getenv("SHIELDPAY_DB_SCHEMA") == "shieldpay":
+        # Supabase's session pooler ignores search_path in startup options.
+        @event.listens_for(engine, "connect", insert=True)
+        def set_schema(connection, _):
+            with connection.cursor() as cursor:
+                cursor.execute("SET search_path TO shieldpay")
+            connection.commit()
+
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def configure(connection, _):

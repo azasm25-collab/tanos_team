@@ -4,6 +4,12 @@
 
 ShieldPay helps a merchant issue a Zcash invoice, collect payment through a checkout or register, and share selected financial metrics. Demo Mode runs with local frontend and backend services. Testnet Mode uses the configured Zebra and Zallet infrastructure.
 
+## Local API with Supabase
+
+From the repository root run `shieldpay\backend\.venv\Scripts\python.exe shieldpay\backend\run_supabase.py` in the PyCharm terminal after installing backend dependencies. Set `SUPABASE_DB_PASSWORD` in `shieldpay/backend/.env` or the process environment, or enter it at the prompt. The launcher uses the Supabase session pooler on port 5432 over TLS.
+
+The launcher creates the private `shieldpay` schema, applies migrations and starts the API. Keep this schema out of Supabase's exposed schemas. Preserve `shieldpay/.data/supabase.secret` securely across launches or supply the same `SHIELDPAY_SECRET` on every machine. Start the frontend separately as described below. SQLite data stays local.
+
 ## Start with Docker Compose
 
 Run from the `shieldpay` directory.
