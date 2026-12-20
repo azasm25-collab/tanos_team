@@ -38,9 +38,31 @@ test("merchant and public payer complete a Demo invoice and revoke a report", as
     await dashboard.getByRole("button", { name: "Create payment link" }).click();
     await dashboard.getByRole("img", { name: "Payment QR code" }).waitFor();
     const link = await dashboard.getByRole("link", { name: "Open checkout" }).getAttribute("href");
+    const editor = dashboard.locator(".invoice-editor");
+    assert.equal(await editor.locator(".ticket-request code").textContent(), new URL(link, base).href);
+    assert.equal(await editor.getByText("Private owner data").count(), 0);
+    for (const width of [1440, 1024, 841, 840, 390, 320]) {
+      await dashboard.setViewportSize({ width, height: 900 });
+      const form = await editor.locator(".form-card").boundingBox();
+      const ticket = await editor.locator(".payment-ticket").boundingBox();
+      const qr = await editor.locator("img.qr").boundingBox();
+      assert.ok(form && ticket && qr);
+      assert.equal(qr.width, 228);
+      assert.equal(qr.height, 228);
+      assert.ok(form.width <= 568 && ticket.width <= 408);
+      assert.equal(ticket.y >= form.y + form.height, width <= 840);
+      assert.ok(await dashboard.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await dashboard.setViewportSize({width:1280,height:850});
     const stream = checkout.waitForResponse(result => result.url().endsWith("/events") && result.ok());
     await checkout.goto(base + link);
     await checkout.getByRole("heading", { name }).waitFor();
+    await checkout.getByLabel("Demo payment scenario").selectOption("partial");
+    await checkout.getByRole("button", {name:"Simulate payment"}).click();
+    await checkout.getByRole("button", {name:"Confirm demo payment"}).click();
+    await checkout.getByText("Underpaid", {exact:true}).waitFor();
+    await editor.getByText("1.25 ZEC", {exact:true}).waitFor({timeout:18000});
+    await checkout.getByLabel("Demo payment scenario").selectOption("exact");
     assert.match((await stream).headers()["content-type"], /^text\/event-stream/);
     assert.equal(await checkout.getByText("Private owner data").count(), 0);
     await checkout.getByRole("button", { name: "Simulate payment" }).click();
@@ -49,12 +71,18 @@ test("merchant and public payer complete a Demo invoice and revoke a report", as
 
     const row = dashboard.getByRole("row", { name: new RegExp(name) });
     await row.getByText("Paid", { exact: true }).waitFor({ timeout: 15000 });
+    assert.equal(await editor.locator("img.qr, [download]").count(), 0);
     const pdf = await owner.request.get(base + await row.getByRole("link", { name: "PDF" }).getAttribute("href"));
     assert.equal(pdf.status(), 200);
     assert.equal((await pdf.body()).subarray(0, 4).toString(), "%PDF");
     await dashboard.getByRole("link", { name: "Transactions", exact: true }).click();
     await dashboard.getByRole("heading", { name: "Transaction history" }).waitFor();
-    await dashboard.getByRole("cell", { name, exact: true }).waitFor();
+    await dashboard.getByRole("cell", { name, exact: true }).first().waitFor();
+    const download = dashboard.waitForEvent("download");
+    const request = dashboard.waitForRequest("**/api/export.csv?*");
+    await dashboard.getByRole("button", {name:"CSV", exact:true}).click();
+    assert.ok((await request).headers()["x-shieldpay-workspace"]);
+    assert.equal(await (await download).failure(), null);
     await dashboard.getByRole("link", { name: "Wallet", exact: true }).click();
     await dashboard.getByRole("link", { name: "Send ZEC", exact: true }).click();
     await dashboard.getByLabel("Transfer reference").fill("Demo hosting");
@@ -76,6 +104,9 @@ test("merchant and public payer complete a Demo invoice and revoke a report", as
     await checkout.getByText("This report link is unavailable.").waitFor();
 
     await dashboard.getByRole("link", { name: "Settings", exact: true }).click();
+    assert.equal(await dashboard.locator("html").getAttribute("data-theme"), "light");
+    await dashboard.getByRole("button", { name: "Switch to dark" }).click();
+    assert.equal(await dashboard.locator("html").getAttribute("data-theme"), "dark");
     await dashboard.getByRole("button", { name: "Switch to light" }).click();
     assert.equal(await dashboard.locator("html").getAttribute("data-theme"), "light");
     await dashboard.getByLabel("Language", { exact: true }).selectOption("ru");
@@ -222,9 +253,60 @@ test("an invited cashier switches workspaces and sees only register actions", as
     await cashierPage.getByRole("button", {name: "Accept invitation"}).click();
     await cashierPage.getByRole("option", {name: ownerEmail + " · Cashier"}).waitFor({state: "attached"});
     await cashierPage.getByLabel("Active workspace").selectOption({label: ownerEmail + " · Cashier"});
+    await cashierPage.locator(".workspace-label").getByText(ownerEmail, {exact:true}).waitFor();
     await cashierPage.getByRole("navigation", {name: "Workspace navigation"}).getByRole("link", {name: "Point of sale"}).click();
     await cashierPage.getByRole("heading", {name: "Register", exact: true}).waitFor();
     await cashierPage.goto(base + "/app/developer");
     await cashierPage.getByText("Your workspace role does not allow this page.").waitFor();
+    await cashierPage.goto(base + "/app/overview");
+    await cashierPage.waitForURL("**/app/pos");
+    await ownerPage.reload();
+    await ownerPage.getByLabel("Cashier", {exact:true}).selectOption("accountant");
+    await ownerPage.getByLabel("Accountant", {exact:true}).waitFor();
+    await cashierPage.goto(base + "/app/invoices");
+    await cashierPage.getByLabel("Search invoices").waitFor();
+    assert.equal(await cashierPage.locator(".invoice-editor").count(), 0);
+    assert.equal(await cashierPage.getByRole("link", {name:"New invoice"}).count(), 0);
+    await cashierPage.goto(base + "/app/receive");
+    await cashierPage.getByText("Your workspace role does not allow this page.").waitFor();
+  } finally { await browser.close(); }
+});
+
+test("failed session, invalid range and rejected Demo payment recover", async () => {
+  const browser = await chromium.launch({executablePath: process.env.SHIELDPAY_CHROMIUM});
+  try {
+    const page = await browser.newPage({locale:"en-US", viewport:{width:390,height:844}});
+    await page.goto(base);
+    for (const name of ["Simulate payment", "Confirm demo payment", "Reset preview"]) {
+      await page.getByRole("button", {name, exact:true}).click();
+    }
+    await page.getByRole("button", {name:"Switch theme"}).click();
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await page.getByRole("button", {name:"Launch demo"}).click();
+    await page.getByRole("heading", {name:"Cash flow"}).waitFor();
+    await page.route("**/api/auth/me", route => route.fulfill({status:503, json:{detail:"Session unavailable"}}), {times:1});
+    await page.reload();
+    await page.getByText("Session unavailable").waitFor();
+    assert.equal(await page.locator(".app-layout").count(), 0);
+    await page.getByRole("button", {name:"Retry", exact:true}).click();
+    await page.getByRole("heading", {name:"Cash flow"}).waitFor();
+    await page.getByLabel("From (UTC)").fill("2026-01-03");
+    await page.getByLabel("Through (UTC)").fill("2026-01-02");
+    await page.getByRole("button", {name:"Apply", exact:true}).click();
+    await page.getByText(/Choose up to 366 days/).waitFor();
+    await page.getByLabel("Through (UTC)").fill("2026-01-10");
+    const filtered = page.waitForResponse(r => r.url().includes("start=2026-01-03") && r.ok());
+    await page.getByRole("button", {name:"Apply", exact:true}).click();
+    await filtered;
+    const created = await page.request.post(base + "/api/invoices", {data:{title:"Retry payment",amount:"21000000"}});
+    assert.equal(created.status(), 201);
+    await page.goto(base + "/checkout/" + (await created.json()).public_id);
+    await page.getByLabel("Demo payment scenario").selectOption("over");
+    await page.getByRole("button", {name:"Simulate payment"}).click();
+    await page.getByText(/exceed the Zcash supply/).waitFor();
+    assert.equal(await page.getByLabel("Demo payment scenario").inputValue(), "exact");
+    await page.reload();
+    await page.getByRole("button", {name:"Simulate payment"}).click();
+    await page.getByRole("button", {name:"Confirm demo payment"}).waitFor();
   } finally { await browser.close(); }
 });

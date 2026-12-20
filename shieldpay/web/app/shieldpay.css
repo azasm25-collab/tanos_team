@@ -1,0 +1,321 @@
+@font-face {
+  font-family: Inter;
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --mono: "IBM Plex Mono", Menlo, monospace;
+  --gold: #ffbf48;
+  --ink: #191a17;
+  --focus: #84b6ff;
+  --field-border: #75756e;
+  --gutter: clamp(20px, 3vw, 32px);
+  --column-gap: clamp(28px, calc(25vw - 200px), 80px);
+}
+:root[data-theme=light] {
+  --bg: #f8f8f5;
+  --text: var(--ink);
+  --muted: #62635d;
+  --input: #fff;
+  --surface: #fff;
+  --sidebar: #fff;
+  --raised: #efefea;
+  --border: #dedfd7;
+  --field-border: #c4c5bd;
+  --green: #236340;
+  --red: #a52a20;
+  --focus: #2058ae;
+  --gold-text: #67430a;
+  --gold-bg: #fff0d3;
+}
+body { font: 400 14px/1.5 Inter, system-ui, sans-serif }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px }
+:where(a,button,select,summary) { touch-action: manipulation }
+h1, .landing-main h1, .page-heading h1, .invoice-checkout h1 {
+  font-size: 46px;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+h2, strong, .button, .text-link { font-weight: 600 }
+.brand { font-size: 24px; letter-spacing: -.045em; font-weight: 700 }
+.logo { background: var(--gold); color: var(--ink); border-radius: 10px }
+.topbar, .site-header { min-height: 76px; height: auto }
+.site-header, .site-footer { padding-inline: max(var(--gutter), (100% - 1056px)/2) }
+.site-header select, .public-tools select { background: transparent; border-color: transparent; font-size: 13px }
+.site-header > a { display: flex }
+.main-area > main { max-width: 1112px; padding-block: 36px }
+.page-content, .invoice-fields, .invoice-editor, .checkout-summary, .ticket-body, .ticket-footer {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+}
+.page-content { gap: 24px }
+.page-heading p, .panel-heading p { font-size: 14px }
+.page-heading { margin-bottom: 28px }
+input, select, textarea, .button, .small-button { border-radius: 10px }
+input, select, textarea { border-color: var(--field-border); font: 400 14px/1.45 Inter, system-ui, sans-serif }
+form label, .filter-label { font-size: 15px; font-weight: 600; gap: 8px }
+form small { font-size: 12px }
+.button {
+  min-height: 40px;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.button svg { flex-shrink: 0 }
+.button-primary { background: var(--text); color: var(--bg); border: 0 }
+[data-theme=light] .button-primary { color: white }
+.button-primary:hover:not(:disabled) { background: color-mix(in srgb,var(--text) 86%,var(--bg)) }
+.button-secondary { background: var(--surface); border-color: var(--field-border) }
+.button-secondary:hover:not(:disabled) { background: var(--raised) }
+.button:active:not(:disabled) { transform: translateY(1px) }
+.small-button, .user-avatar { min-width: 32px; min-height: 32px }
+.command, .notice-menu, .toast { box-shadow: 0 4px 16px #191a1714 }
+.callout, .panel-heading > div, .workspace-label > div, .checkout-summary > *, .nav-link, .toast {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.callout { flex-wrap: wrap }
+.mode-pill {
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  font: 400 12px/1.5 var(--mono);
+}
+.mode-control i { display: none }
+.mode-control select { min-height: 40px; font: 600 13px Inter, system-ui, sans-serif; padding-right: 20px }
+.mode-control > svg { right: 2px }
+.sidebar .nav-link.active { border-color: transparent; color: var(--text); font-weight: 600 }
+.nav-link.active svg { color: var(--gold-text) }
+.workspace-label, .private-note { border: 0; background: transparent }
+.sidebar nav p { font: 400 11px/1.5 var(--mono) }
+.numeric, code, pre, output, .pagination span, .stat-card > strong, .big-number,
+.currency-list strong, input[inputmode=decimal], [name=address], .checkout-details dd,
+.checkout-heading > strong, .checkout-mode, .checkout-timer, .break-url {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.checkbox input { accent-color: var(--text) }
+input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--red) }
+:where(.form-card, .invoice-editor) form { min-width: 0 }
+.invoice-editor, .landing-hero, .public-page .invoice-checkout:has(.payment-ticket) {
+  grid-template-columns: minmax(0, 1fr) minmax(332px, 38.63636%);
+  gap: var(--column-gap);
+  align-items: start;
+}
+.invoice-editor > .form-card { width: min(100%, 568px) }
+.invoice-editor > .form-card, .public-page .invoice-checkout:has(.payment-ticket) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  gap: 24px;
+}
+.invoice-editor .panel-heading .icon-box { display: none }
+.invoice-editor h2 { font-size: 21px }
+.invoice-editor .invoice-fields, .invoice-editor .field-grid { gap: 24px }
+.invoice-editor .field-grid { grid-template-columns: 1.3fr 1fr 1fr; column-gap: 12px; align-items: end }
+.invoice-editor :is(textarea, input, select), .auth-main :is(input, textarea) {
+  width: 100%;
+  padding: 16px;
+  min-height: 56px;
+}
+.invoice-editor textarea { overflow-wrap: anywhere; line-height: 1.5 }
+.invoice-editor input[name=amount] { font-size: 18px; height: 56px }
+.invoice-editor select { height: 56px }
+.invoice-editor .button-primary, .auth-main .button-primary, .landing-actions .button {
+  min-height: 48px;
+  padding-inline: 22px;
+}
+.invoice-editor .button-primary { width: 100% }
+.invoice-editor + .filter-label { margin-top: 24px }
+
+/* The ticket keeps its printed colours in either workspace theme. */
+.payment-ticket {
+  --text: #191a17;
+  --muted: #503d1a;
+  --gold-text: #503d1a;
+  --green: #236340;
+  --focus: #2058ae;
+  --red: #a52a20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: start;
+  justify-self: center;
+  width: min(408px, 100%);
+  min-width: 0;
+  border-radius: 22px;
+  color: var(--text);
+  background: var(--gold);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.payment-ticket > header {
+  min-height: 70px;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.payment-ticket > header h2 {
+  text-align: left;
+  font: 400 12px/1.45 var(--mono);
+  letter-spacing: .065em;
+  text-transform: uppercase;
+}
+.payment-ticket > header svg { flex-shrink: 0 }
+.ticket-body { justify-items: center; padding: 0 24px 20px; gap: 6px }
+.ticket-body .qr, .ticket-blank {
+  width: min(100%, 228px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: white;
+  padding: 4px;
+  image-rendering: pixelated;
+  margin-bottom: 10px;
+}
+.ticket-blank { display: grid; place-items: center; color: #86642b; background: #ffe1a4 }
+.ticket-body .text-link { order: 1 }
+.ticket-amount { font: 400 clamp(24px, 3vw, 32px)/1.2 var(--mono); letter-spacing: -.045em }
+.ticket-destination { font: 400 13px/1.5 var(--mono); color: var(--muted); max-width: 100% }
+.ticket-tear { display: flex; align-items: center; gap: 12px }
+.ticket-tear::before, .ticket-tear::after {
+  content: "";
+  background: var(--bg);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  margin-left: -11px;
+}
+.ticket-tear::after { margin: 0 -11px 0 0 }
+.ticket-tear span { flex: 1; border-top: 1px dashed #805b1e }
+.ticket-footer { padding: 18px 24px 24px; gap: 14px }
+.ticket-footer .empty { padding: 6px; gap: 6px }
+.ticket-footer .empty .icon-box { display: none }
+.ticket-footer .empty strong { font-size: 19px; letter-spacing: -.035em }
+.ticket-request { text-align: left; display: grid; grid-template-columns: minmax(0,1fr); gap: 6px }
+.ticket-request span { text-transform: uppercase; font: 400 11px/1.4 var(--mono); letter-spacing: .08em; color: var(--muted) }
+.ticket-request code { font-size: 12px; line-height: 1.5; user-select: all; white-space: pre-wrap }
+.ticket-actions { display: flex; flex-wrap: wrap; gap: 10px }
+.ticket-actions > * { flex: 1 1 auto }
+.payment-ticket .button { min-height: 46px; width: auto; background: #ffe1a4; color: var(--ink); border: 0 }
+.payment-ticket .button-primary { background: var(--ink); color: #fff }
+.payment-ticket .button-secondary:hover:not(:disabled) { background: #ffedcb }
+.payment-ticket .button-primary:hover:not(:disabled) { background: #34352e }
+.payment-ticket .text-link { justify-self: center; font-size: 13px; min-height: 26px; color: var(--ink) }
+.payment-ticket [role=alert] { color: var(--red); background: #fff; padding: 12px; border-radius: 10px }
+.payment-ticket .status { background: transparent; font: 400 12px/1.5 var(--mono); padding: 0 }
+.payment-ticket .status:is(.paid, .overpaid) { color: #164929 }
+.checkout-summary { gap: 16px }
+.checkout-details div { flex-wrap: wrap; gap: 4px 12px }
+.checkout-details dd { min-width: 0; margin-left: auto; text-align: right }
+.checkout-mode { color: var(--muted); font-size: 12px }
+.public-page:has(.payment-ticket) { width: min(1056px, 100% - 2 * var(--gutter)); gap: 32px }
+.public-page .invoice-checkout:has(.payment-ticket) { gap: var(--column-gap) }
+.public-page .invoice-checkout:has(.payment-ticket) .checkout-heading { justify-items: start; text-align: left }
+.checkout-controls { min-width: 0; grid-template-columns: minmax(0,1fr); padding: 0 }
+.checkout-controls .muted { font-size: 13px }
+.public-tools { z-index: 1 }
+.site-header .public-tools { position: static }
+.public-page { margin-top: 60px }
+.pos-checkout .payment-ticket { max-width: 100% }
+.pos-checkout .ticket-tear::before, .pos-checkout .ticket-tear::after { background: var(--surface) }
+
+.landing-main { width: min(1056px, 100% - 2 * var(--gutter)); padding: 64px 0 }
+.landing-hero { align-items: center }
+.landing-intro, .public-page .checkout-summary { max-width: 568px }
+.landing-intro { gap: 24px; justify-items: start }
+.landing-main h1 span { color: var(--text) }
+.landing-intro p { font-size: 17px; max-width: 44ch }
+.landing-actions .button-secondary { background: #ffe1a4; border: 0; color: var(--ink) }
+.landing-actions .button-secondary:hover { background: #ffedcb }
+.landing-intro > .text-link { font-size: 13px; color: var(--muted) }
+.landing-preview-flow { justify-content: space-between; gap: 6px }
+.preview-step { opacity: 1 }
+.preview-step:not(.active) .status i { background: transparent; border: 1px solid currentColor }
+.preview-step.active .status { font-weight: 600 }
+.landing-section h2 { font-size: 28px }
+.landing-section > .form-card { background: transparent; border: 0; padding: 0 }
+.landing-section > .form-card p { font-size: 14px }
+.landing-section .list-row { padding-block: 16px }
+.landing-features { gap: 24px }
+.landing-features > article { padding: 18px 0; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0 }
+.landing-features p { font-size: 14px }
+.landing-section summary { padding-block: 4px }
+@media (min-width: 801px) and (max-width: 1130px) {
+  .app-layout:has(.invoice-editor) { grid-template-columns: minmax(0, 1fr) }
+  .app-layout:has(.invoice-editor) .sidebar {
+    display: none;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(260px, 85vw);
+  }
+  .app-layout:has(.invoice-editor) .sidebar-open, .app-layout:has(.invoice-editor) .mobile-toggle { display: flex }
+  .app-layout:has(.invoice-editor) .desktop-toggle { display: none }
+  .app-layout:has(.invoice-editor) .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: #0008 }
+}
+@media (max-width: 1130px) {
+  .invoice-editor .field-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .invoice-editor .field-grid label:first-child { grid-column: 1 / -1 }
+  .search-button { min-width: 0 }
+  .search-button span, .search-button kbd { display: none }
+}
+@media (max-width: 840px) {
+  .landing-hero, .invoice-editor, .public-page .invoice-checkout:has(.payment-ticket) {
+    grid-template-columns: minmax(0,1fr);
+    gap: 32px;
+  }
+  .landing-main, .public-page:has(.payment-ticket) { max-width: 568px }
+  .invoice-editor { width: min(568px, 100%); justify-self: center }
+  .main-area > main { padding-inline: 20px }
+  .landing-main { padding-top: 36px }
+  .landing-features { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  h1, .landing-main h1, .page-heading h1, .invoice-checkout h1 { font-size: 32px }
+  .landing-intro p { font-size: 15px }
+  .ticket-amount { font-size: 28px }
+  .top-actions { gap: 4px }
+}
+@media (max-width: 570px) {
+  .site-header { padding-block: 10px; flex-wrap: nowrap }
+  .site-header .action-row { gap: 2px; flex-wrap: nowrap }
+  .site-header select { width: 62px; padding-inline: 0; font-size: 12px; appearance: none; text-align: center }
+  .site-header .button { padding-inline: 9px; font-size: 13px }
+  .brand { font-size: 20px; gap: 7px }
+  .logo { width: 32px; height: 32px }
+  .landing-features { grid-template-columns: minmax(0,1fr) }
+  .landing-actions .button { padding-inline: 16px }
+  .invoice-editor :is(input,textarea,select) { font-size: 16px }
+  .ticket-footer { padding-inline: 16px }
+  .payment-ticket > header { padding-inline: 16px }
+  .ticket-body { padding-inline: 16px }
+  .landing-preview-flow .status { font-size: 11px }
+  .app-footer { padding-inline: 14px }
+  .main-area > main { padding-bottom: 42px }
+  .main-area { scroll-padding-bottom: 76px }
+  html:has(.mobile-navigation) { scroll-padding-bottom: 76px }
+}
+@media (max-width: 370px) {
+  .site-header { padding-inline: 10px; gap: 4px }
+  .site-header .brand { font-size: 18px; gap: 4px }
+  .site-header .button { padding-inline: 6px }
+  .ticket-actions { flex-direction: column }
+  .invoice-editor .field-grid { grid-template-columns: minmax(0,1fr) }
+  .topbar { padding-inline: 6px }
+  .top-actions .mode-control { padding-inline: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}

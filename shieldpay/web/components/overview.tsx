@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleDollarSign, Clock3, FileText, TrendingUp, Wallet } from "lucide-react";
 import Link from "next/link";
 import { date, displayAmount, type DateRange, type Transaction, type Translate, type Workspace, type Mode } from "@/lib/api";
-import { Empty, PageControls, Status, usePagination } from "./shared";
+import { Empty, ReportButton, PageControls, Status, usePagination } from "./shared";
 import { buttonClass } from "./ui/button";
 
 export function Activity({ rows, t, showCategory = true }: { rows: Transaction[]; t: Translate; showCategory?: boolean }) {
@@ -25,11 +25,12 @@ export function Activity({ rows, t, showCategory = true }: { rows: Transaction[]
   </tr>)}</tbody></table></div><PageControls {...page} t={t}/></>;
 }
 
-export function Overview({ data, mode, days, setDays, range, setRange, balanceHidden, t, analyticsOnly = false }: {
+export function Overview({ data, mode, days, setDays, range, setRange, balanceHidden, canOpenWallet, t, analyticsOnly = false }: {
   data: Workspace; mode: Mode; days: number; setDays: (value: number) => void; t: Translate; analyticsOnly?: boolean;
-  range?: DateRange; setRange: (value: DateRange) => void; balanceHidden: boolean;
+  range?: DateRange; setRange: (value: DateRange) => void; balanceHidden: boolean; canOpenWallet: boolean;
 }) {
   const summary = data.summary;
+  const [dateError, setDateError] = useState("");
   const [widgets, setWidgets] = useState({ conversions: true, activity: true, calendar: true });
   useEffect(() => {
     try {
@@ -66,19 +67,27 @@ export function Overview({ data, mode, days, setDays, range, setRange, balanceHi
     <div className={widgets.conversions || analyticsOnly ? "dashboard-grid" : "dashboard-grid single-column"}>
       <section className="surface chart-card">
         <div className="panel-heading"><div><h2>{t("Cash flow", "Движение средств")}</h2><p>{t("Confirmed income and expenses", "Подтверждённые доходы и расходы")}</p></div>
-          <label className="period"><Clock3 size={15}/><select aria-label={t("Analytics period", "Период аналитики")} value={range ? "custom" : days} onChange={e => setDays(Number(e.target.value))}>
+          <label className="period"><Clock3 size={15}/><select aria-label={t("Analytics period", "Период аналитики")} value={range ? "custom" : days} onChange={e => { setDateError(""); setDays(Number(e.target.value)); }}>
             {[[1,"24H"],[7,"7D"],[30,"30D"],[90,"90D"],[365,"1Y"]].map(([day, label]) => <option key={day} value={day}>{label}</option>)}
             {range && <option value="custom" disabled>{t("Custom", "Свой период")}</option>}</select></label>
         </div>
         <form className="action-row date-range" onSubmit={event => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          setRange({start: String(form.get("start")), end: String(form.get("end"))});
+          const start = String(form.get("start")), end = String(form.get("end"));
+          const span = Date.parse(end) - Date.parse(start);
+          if (!Number.isFinite(span) || span < 0 || span >= 366 * 86400000) {
+            setDateError(t("Choose up to 366 days with the end on or after the start.", "Выберите до 366 дней, дата окончания не может быть раньше начала."));
+            return;
+          }
+          setDateError("");
+          setRange({ start, end });
         }}>
-          <label>{t("From (UTC)", "С (UTC)")}<input type="date" name="start" defaultValue={range?.start} required/></label>
-          <label>{t("Through (UTC)", "По (UTC)")}<input type="date" name="end" defaultValue={range?.end} required/></label>
-          <button className={buttonClass()}>{t("Apply", "Применить")}</button>
+          <label>{t("From (UTC)", "С (UTC)")}<input type="date" min="0001-01-01" max="9999-12-31" name="start" defaultValue={range?.start} required/></label>
+          <label>{t("Through (UTC)", "По (UTC)")}<input type="date" min="0001-01-01" max="9999-12-31" name="end" defaultValue={range?.end} required/></label>
+          <button type="submit" className={buttonClass()}>{t("Apply", "Применить")}</button>
         </form>
+        {dateError && <p className="error" role="alert">{dateError}</p>}
         <div className="chart-legend"><span><i className="dot income" />{t("Income", "Доходы")}</span><span><i className="dot expense" />{t("Expenses", "Расходы")}</span></div>
         <div className="chart-frame" role="group" aria-label={t("Cash flow chart", "График движения средств")}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{width: 540, height: 230}}>
@@ -107,7 +116,7 @@ export function Overview({ data, mode, days, setDays, range, setRange, balanceHi
           <span><i>{({ USD:"$", EUR:"€", KZT:"₸" })[code as "USD"]}</i> {code}</span>
           <strong>{balanceHidden ? "••••" : Number(amount).toLocaleString(interfaceLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
         </div>)}</div>
-        <Link className="text-link" href="/app/wallet">{t("Open wallet", "Открыть кошелёк")} <ArrowUpRight size={15}/></Link>
+        {canOpenWallet && <Link className="text-link" href="/app/wallet">{t("Open wallet", "Открыть кошелёк")} <ArrowUpRight size={15}/></Link>}
       </section>}
     </div>
     {(widgets.calendar || analyticsOnly) && <section className="surface form-card">
@@ -144,7 +153,7 @@ export function Overview({ data, mode, days, setDays, range, setRange, balanceHi
           <Empty title={t("No completed catalog orders for this period", "За этот период нет оплаченных заказов из каталога")}/>}
       </section>
       <div className="action-row">{[["csv","CSV"],["xlsx","Excel"],["pdf","PDF"]].map(([extension, format]) =>
-        <a key={extension} className={buttonClass()} href={`/api/export.${extension}?${new URLSearchParams({mode,days:String(days),...range})}`}><TrendingUp size={16}/> {t("Export", "Экспорт")} {format}</a>)}</div>
+        <ReportButton key={extension} path={`export.${extension}?${new URLSearchParams({mode,days:String(days),...range})}`}><TrendingUp size={16}/> {t("Export", "Экспорт")} {format}</ReportButton>)}</div>
     </>}
   </>;
 }

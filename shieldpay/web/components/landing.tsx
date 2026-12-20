@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Code2, FileText, ScanLine, ShieldCheck, Store, Wallet } from "lucide-react";
 import { displayAmount, type Translate } from "@/lib/api";
-import { Brand, Status } from "./shared";
+import { PaymentTicket } from "./payment-ticket";
+import { Status } from "./shared";
 import { Button, buttonClass } from "./ui/button";
 
 export function Landing({ t, demo, busy }: { t: Translate; demo: () => void; busy: boolean }) {
   const [payment, setPayment] = useState("Pending");
+  const [previewUrl, setPreviewUrl] = useState("");
+  useEffect(() => { setPreviewUrl(window.location.origin + "/#dashboard-preview"); }, []);
   const features = [
     [FileText, t("Payment links", "Ссылки оплаты"), t("Send a branded checkout and payment QR code with each invoice.", "Отправляйте страницу оплаты и QR-код вместе со счётом.")],
     [ShieldCheck, t("Privacy center", "Приватность"), t("Preview individual metrics, set a view limit and revoke access when a report is no longer needed.", "Выбирайте показатели, ограничивайте просмотры и отзывайте доступ к отчёту.")],
@@ -28,20 +31,20 @@ export function Landing({ t, demo, busy }: { t: Translate; demo: () => void; bus
         </div>
         <a className="text-link" href="#features">{t("Explore features", "Изучить возможности")}<ArrowRight size={15}/></a>
       </section>
-      <section className="surface landing-preview" aria-label={t("Interactive checkout preview", "Интерактивный предпросмотр оплаты")}>
-        <div className="panel-heading"><Brand small/><span className="mode-pill">Demo Mode</span></div>
-        <div className="landing-preview-value"><span>{t("Illustrative invoice", "Пример счёта")}</span>
-          <strong>{displayAmount("2.50", 2)} <small>ZEC</small></strong><Status value={payment} t={t}/></div>
+      <PaymentTicket title={t("Illustrative invoice", "Пример счёта")} amount="2.50"
+        mark={<Status value={payment} t={t}/>}
+        code={previewUrl ? { value: previewUrl, label: t("Open the dashboard preview", "Открыть пример кабинета", "Кабинет үлгісін ашу") } : undefined}
+        destination={t("Scan to view the demo", "Сканируйте для просмотра демо", "Демоны көру үшін сканерлеңіз")}>
         <div className="landing-preview-flow" aria-live="polite">
           {["Pending","Confirming","Paid"].map((stage, index) => <div key={stage} className={index <= ["Pending","Confirming","Paid"].indexOf(payment) ? "preview-step active" : "preview-step"}>
             <Status value={stage} t={t}/>
           </div>)}
         </div>
-        <Button onClick={() => setPayment(payment === "Pending" ? "Confirming" : payment === "Confirming" ? "Paid" : "Pending")}>
+        <Button variant="solid" onClick={() => setPayment(payment === "Pending" ? "Confirming" : payment === "Confirming" ? "Paid" : "Pending")}>
           {payment === "Pending" ? t("Simulate payment", "Симулировать оплату") : payment === "Confirming" ?
             t("Confirm demo payment", "Подтвердить демо-платёж") : t("Reset preview", "Сбросить пример")}
         </Button>
-      </section>
+      </PaymentTicket>
     </div>
     <section id="dashboard-preview" className="landing-section">
       <h2>{t("Dashboard preview", "Предпросмотр кабинета", "Басқару тақтасын алдын ала көру")}</h2>
