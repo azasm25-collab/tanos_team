@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": {
+      "root": "shieldpay/backend",
+      "framework": "fastapi",
+      "entrypoint": "shieldpay.main:app",
+      "devCommand": "python -m shieldpay.main"
+    },
+    "web": {
+      "root": "shieldpay/web",
+      "framework": "nextjs"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/supabase/me", "destination": { "service": "web" } },
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

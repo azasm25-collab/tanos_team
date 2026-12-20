@@ -4,6 +4,37 @@
 
 ShieldPay helps a merchant issue a Zcash invoice, collect payment through a checkout or register, and share selected financial metrics. Demo Mode runs with local frontend and backend services. Testnet Mode uses the configured Zebra and Zallet infrastructure.
 
+## Vercel Services
+
+Import the repository root as one project. Leave build settings on automatic.
+The root `vercel.json` sends `/api/supabase/me` to Next.js and all other
+`/api/*` requests (including `/api/health`) directly to FastAPI. Next.js
+serves the remaining paths. Browser requests use the same origin. There
+are no server-to-server calls or service bindings on Vercel.
+
+Configure the following in the project's environment settings before deploying.
+
+- `DATABASE_URL` uses the Supabase session pooler, for example
+  `postgresql+psycopg://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOST:5432/postgres?sslmode=require`.
+  Percent-encode the password. The backend selects the existing `shieldpay` schema.
+- `SHIELDPAY_SECRET` must match the secret that encrypted the database records.
+  For the local launcher this defaults to the contents of `shieldpay/.data/supabase.secret`.
+- Set `APP_ORIGIN` to the exact public HTTPS origin and `SECURE_COOKIE=1`.
+  Use separate preview credentials, database and origin for preview deployments.
+- Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_JWKS_URL`
+  and a rotated `SUPABASE_SECRET_KEY` for the Next.js auth endpoint.
+
+Run migrations separately before deployment with `python run_supabase.py --migrate-only`
+from the backend directory for the existing Supabase project. The deployed
+entrypoint does not run migrations. Leave `ZCASH_POLL_SECONDS=0` on Vercel.
+Continuous polling requires a separate worker.
+
+From the repository root run `npx vercel dev --local` with development variables
+in the shell, a development database and the local origin. Check `/api/health`
+for database connectivity, `/api/docs` for FastAPI, and `/api/supabase/me`
+for a 401 without a token. The standalone Next.js proxy uses `API_INTERNAL_URL`
+only outside Vercel.
+
 ## Local API with Supabase
 
 From the repository root run `shieldpay\backend\.venv\Scripts\python.exe shieldpay\backend\run_supabase.py` in the PyCharm terminal after installing backend dependencies. Set `SUPABASE_DB_PASSWORD` in `shieldpay/backend/.env` or the process environment, or enter it at the prompt. The launcher uses the Supabase session pooler on port 5432 over TLS.

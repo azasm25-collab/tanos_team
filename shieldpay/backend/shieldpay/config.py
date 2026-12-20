@@ -45,6 +45,11 @@ class Settings:
         if len(secret.encode()) < 32:
             raise RuntimeError("Set SHIELDPAY_SECRET to at least 32 bytes.")
         default_db = Path(__file__).resolve().parents[1] / "shieldpay-local.db"
+        if os.getenv("VERCEL") == "1":
+            if not os.getenv("DATABASE_URL", "").startswith("postgresql+psycopg://"):
+                raise RuntimeError("Set DATABASE_URL with the postgresql+psycopg:// driver.")
+            if not os.getenv("APP_ORIGIN"):
+                raise RuntimeError("Set APP_ORIGIN to the public ShieldPay origin.")
         return cls(
             os.getenv("DATABASE_URL", f"sqlite:///{default_db.as_posix()}"),
             secret,
@@ -63,7 +68,8 @@ class Settings:
 
 def database(settings):
     engine = create_engine(settings.database, pool_pre_ping=True)
-    if engine.dialect.name == "postgresql" and os.getenv("SHIELDPAY_DB_SCHEMA") == "shieldpay":
+    default_schema = "shieldpay" if os.getenv("VERCEL") == "1" else ""
+    if engine.dialect.name == "postgresql" and os.getenv("SHIELDPAY_DB_SCHEMA", default_schema) == "shieldpay":
         # Supabase's session pooler ignores search_path in startup options.
         @event.listens_for(engine, "connect", insert=True)
         def set_schema(connection, _):

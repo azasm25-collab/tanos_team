@@ -1,0 +1,11 @@
+.idea/
+**/.venv/
+**/.data/
+**/.env*
+shieldpay/env
+**/*.db*
+**/__pycache__/
+**/.pytest_cache/
+**/.next/
+**/node_modules/
+**/*.tsbuildinfo

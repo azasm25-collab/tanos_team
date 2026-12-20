@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
 
-const api = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
 const config: NextConfig = {
   poweredByHeader: false,
   async rewrites() {
+    // Vercel Services routes /api directly at the project boundary.
+    if (process.env.VERCEL === "1") return [];
+    const api = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
     const destination = `${api}/api/:path*`;
     return [{ source: "/api/:path*", destination }];
   },

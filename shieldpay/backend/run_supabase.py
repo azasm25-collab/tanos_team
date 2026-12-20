@@ -2,6 +2,7 @@
 import argparse
 import os
 import secrets
+import socket
 import warnings
 from getpass import GetPassWarning, getpass
 from pathlib import Path
@@ -40,7 +41,12 @@ def app_secret():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--migrate-only", action="store_true")
+    parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
+    if not args.migrate_only:
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", args.port)) == 0:
+                raise SystemExit(f"Порт {args.port} уже занят. Проверьте http://127.0.0.1:{args.port}/api/docs")
     password = os.environ.pop("SUPABASE_DB_PASSWORD", "")
     env_file = ROOT / ".env"
     if not password and env_file.exists():
@@ -71,7 +77,8 @@ def main():
     engine.dispose()
     if args.migrate_only:
         return
-    uvicorn.run("shieldpay.main:app", host="127.0.0.1", port=8000, access_log=False)
+    uvicorn.run("shieldpay.main:app", host="127.0.0.1", port=args.port,
+                headers=[("X-ShieldPay-Backend", "supabase")], access_log=False)
 
 
 if __name__ == "__main__":
