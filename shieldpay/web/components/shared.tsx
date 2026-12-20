@@ -2,8 +2,22 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { ShieldCheck } from "lucide-react";
 import { localized } from "@/lib/locale";
-import type { Translate } from "@/lib/api";
+import { downloadReport, type Translate } from "@/lib/api";
 import { Button } from "./ui/button";
+
+export function ReportButton({path, children}: {path: string; children: React.ReactNode}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return <>
+    <Button disabled={busy} aria-busy={busy} onClick={async () => {
+      setBusy(true); setError("");
+      try { await downloadReport(path); }
+      catch (failure) { setError((failure as Error).message); }
+      finally { setBusy(false); }
+    }}>{children}</Button>
+    {error && <span className="error" role="alert">{error}</span>}
+  </>;
+}
 
 export function Brand({ small = false }: { small?: boolean }) {
   return <span className="brand"><span className="logo"><ShieldCheck size={small ? 18 : 22} strokeWidth={2.5}/></span>ShieldPay</span>;

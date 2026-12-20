@@ -9,9 +9,9 @@ import { Button } from "./ui/button";
 const loadSigner = () => import("@/wallet/transparent");
 const taz = (value: number) => (value / 100000000).toFixed(8) + " TAZ";
 type Wallet = { address: string; key: string; network: string };
-type Props = {t: Translate; notify: (message:string,error?:boolean)=>void};
+type Props = {balanceHidden: boolean; t: Translate; notify: (message:string,error?:boolean)=>void};
 
-export function TestnetWallet({ t, notify }: Props) {
+export function TestnetWallet({ t, notify, balanceHidden }: Props) {
   const [wallet, setWallet] = useState<Wallet>();
   const [busy, setBusy] = useState(false);
   const [balance, setBalance] = useState<{value:number; height:number}>();
@@ -78,7 +78,7 @@ export function TestnetWallet({ t, notify }: Props) {
         <Button disabled={busy} onClick={()=>run(async()=>{ setDraft(undefined); await refresh(wallet); })}>{t("Refresh","Обновить")}</Button>
         <Button disabled={busy} onClick={()=>{setWallet(undefined);setDraft(undefined);setLast(undefined);setBalance(undefined);setError("");}}>{t("Close wallet","Закрыть кошелёк")}</Button>
       </div>
-      {balance && <div><strong className="big-number">{taz(balance.value)}</strong>
+      {balance && <div><strong className="big-number">{balanceHidden ? "•••• TAZ" : taz(balance.value)}</strong>
         <p>{t("Confirmed outputs at block","Подтверждённые выходы на блоке")} {balance.height} · testnet.zec.rocks</p></div>}
       <h3>{t("Receive","Получить")}</h3>
       <Qr value={"zcash:"+wallet.address} label="Zcash Testnet"/>

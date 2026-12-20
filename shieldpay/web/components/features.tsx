@@ -9,7 +9,7 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "rec
 import { api, copy, date, type Invoice, type Mode, type Translate } from "@/lib/api";
 import { catalogImage } from "@/lib/catalog-image";
 import type { Locale } from "@/lib/locale";
-import { Brand, Empty, Qr } from "./shared";
+import { Brand, Empty, ReportButton, Qr } from "./shared";
 import { Button, buttonClass } from "./ui/button";
 import { Webhooks } from "./webhooks";
 
@@ -196,7 +196,7 @@ type AssistantResult = {
 };
 
 export function Assistant({ t, mode, notify, prefill, external, locale }: Feature & {
-  prefill: (draft: Prefill) => void; external: boolean; locale: Locale;
+  prefill?: (draft: Prefill) => void; external: boolean; locale: Locale;
 }) {
   const [text, setText] = useState("");
   const [history, setHistory] = useState<(AssistantResult & {question: string})[]>([]);
@@ -219,13 +219,13 @@ export function Assistant({ t, mode, notify, prefill, external, locale }: Featur
     <div className="action-row">{examples.map(example => <Button key={example} onClick={() => ask(example)} disabled={busy}>{example}</Button>)}</div>
     <div className="chat" aria-live="polite">{history.map((row, index) => <div key={index}><strong>{row.question}</strong>{row.answer && <p>{row.answer}</p>}
       {row.facts && <pre>{JSON.stringify(row.facts, null, 2)}</pre>}
-      {row.draft && <Button onClick={() => prefill({ ...row.draft, title:t("Draft invoice", "Черновик счёта") })}>{t("Review invoice draft", "Открыть черновик счёта")}</Button>}
+      {prefill && row.draft && <Button onClick={() => prefill({ ...row.draft, title:t("Draft invoice", "Черновик счёта") })}>{t("Review invoice draft", "Открыть черновик счёта")}</Button>}
       {row.comparison && <p>{t("This month", "Этот месяц")} · {row.comparison.current} ZEC<br/>
         {t("Previous period of equal length", "Предыдущий период той же длительности")} · {row.comparison.previous} ZEC<br/>
         {row.comparison.change === null ? t("No prior income for percentage comparison.", "В предыдущем периоде дохода для расчёта процентов нет.") : `${row.comparison.change}%`}</p>}
       {row.report && <><p>{row.report.start} — {row.report.end} (UTC)<br/>
         {t("Income", "Доходы")} · {row.report.income} ZEC · {t("Expenses", "Расходы")} · {row.report.expenses} ZEC</p>
-        <a className={buttonClass()} href={`/api/export.pdf?mode=${mode}&start=${row.report.start}&end=${row.report.end}`}>PDF</a></>}
+        <ReportButton path={`export.pdf?mode=${mode}&start=${row.report.start}&end=${row.report.end}`}>PDF</ReportButton></>}
       {row.series && <div className="chart-frame">
         <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{width:540,height:220}}>
           <LineChart data={row.series.map(point => ({...point,income:Number(point.income),expense:Number(point.expense)}))}>
@@ -385,7 +385,7 @@ export function Automation({ t, mode, notify, prefill, updated }: Feature & { pr
   </>;
 }
 
-export function Developer({ t, notify, checkout, member }: Feature & { checkout?: string; member: boolean }) {
+export function Developer({ t, notify, member }: Feature & { member: boolean }) {
   const {items, refresh} = useList<{ id: string; name: string; uses: number; revoked: boolean }>("keys", notify);
   const [key, setKey] = useState("");
   const [language, setLanguage] = useState("js");
@@ -434,7 +434,8 @@ response = requests.post("${endpoint}",
 response.raise_for_status()
 print(response.json())`;
   const label = buttonLabel.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  const embed = `<a href="${origin}/checkout/${response?.public_id ?? checkout ?? "YOUR_PUBLIC_ID"}" rel="noreferrer">${label}</a>`;
+  const embed = response?.mode === "demo" && response.public_id && label.trim()
+    ? `<a href="${origin}/checkout/${response.public_id}" rel="noreferrer">${label}</a>` : "";
   return <>
     <section className="surface form-card"><div className="panel-heading"><div><h2>{t("Sandbox API keys", "Ключи Sandbox API")}</h2><p>{t("Keys create Demo invoices and are shown once.", "Ключи создают демо-счета и показываются один раз.")}</p></div><a className={buttonClass()} href="/api/docs" target="_blank" rel="noreferrer">OpenAPI <ExternalLink size={15}/></a></div>
       <form className="inline-form" onSubmit={async e => {
@@ -452,7 +453,7 @@ print(response.json())`;
         const body = {title:form.get("title"), amount:form.get("amount")};
         const input = JSON.stringify(body);
         const requestKey = attempt?.input === input ? attempt.key : crypto.randomUUID();
-        setAttempt({input,key:requestKey}); setBusy(true);
+        setResponse(undefined); setAttempt({input,key:requestKey}); setBusy(true);
         try {
           setResponse(await api<Invoice>("sandbox/invoices", body, {Authorization:`Bearer ${String(form.get("key")).trim()}`, "Idempotency-Key":requestKey}));
           setAttempt(undefined); await refresh();
@@ -470,7 +471,8 @@ print(response.json())`;
       <pre>{code}</pre><Button onClick={() => copyWithFeedback(code, t, notify)}><Copy size={15}/>{t("Copy example", "Копировать пример")}</Button>
       <h2>{t("Embed a checkout link", "Вставка ссылки оплаты")}</h2>
       <label>{t("Payment button label", "Текст кнопки оплаты")}<input value={buttonLabel} maxLength={80} onChange={e => setButtonLabel(e.target.value)}/></label>
-      <pre>{embed}</pre><Button onClick={() => copyWithFeedback(embed, t, notify)}><Check size={15}/>{t("Copy HTML", "Копировать HTML")}</Button>
+      {embed ? <pre>{embed}</pre> : <p>{t("Create a sandbox invoice above and enter a button label.", "Создайте демо-счёт выше и укажите текст кнопки.")}</p>}
+      <Button disabled={!embed || busy} onClick={() => copyWithFeedback(embed, t, notify)}><Check size={15}/>{t("Copy HTML", "Копировать HTML")}</Button>
     </section>
   </>;
 }

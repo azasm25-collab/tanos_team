@@ -15,7 +15,7 @@ import { kazakh, preferredLocale, type Locale } from "@/lib/locale";
 import { Activity, Overview } from "./overview";
 import { Checkout, InvoiceForm, InvoiceTable } from "./invoice";
 import { Assistant, Automation, Developer, Merchant, Privacy, Report, Send, type Prefill } from "./features";
-import { Brand, Empty, Status } from "./shared";
+import { Brand, Empty, ReportButton, Status } from "./shared";
 import { Button, buttonClass } from "./ui/button";
 import { Storefront } from "./storefront";
 import { Pos } from "./pos";
@@ -68,8 +68,9 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
   const signedInRoute = qrDoctor ? "/qr-doctor" : "/app/overview";
   const reducedMotion = useReducedMotion();
   const [locale, setLocale] = useState<Locale>("en");
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   const [mode, setMode] = useState<Mode>("demo");
+  const [authAttempt, setAuthAttempt] = useState(0);
   const [account, setAccount] = useState<Account | null>();
   const [workspace, setWorkspace] = useState<Workspace>();
   const [days, setDays] = useState(30);
@@ -99,7 +100,7 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
     document.documentElement.lang = initialLocale;
     document.cookie = `shieldpay_language=${initialLocale}; Path=/; SameSite=Lax; Max-Age=31536000`;
     setLocale(initialLocale);
-    setTheme(localStorage.getItem("shieldpay-theme") === "light" ? "light" : "dark");
+    setTheme(localStorage.getItem("shieldpay-theme") === "dark" ? "dark" : "light");
     setMode(localStorage.getItem("shieldpay-mode") === "testnet" ? "testnet" : "demo");
     setBalanceHidden(localStorage.getItem("shieldpay-hide-balance") === "true");
     setCollapsed(localStorage.getItem("shieldpay-sidebar") === "collapsed");
@@ -116,12 +117,17 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
   useEffect(() => {
     if (publicView) return;
     let active = true;
+    setLoadingError("");
     api<Account>("auth/me").then(user => {
       if (!active) return;
+      if (!user?.workspace?.id || !["owner", "admin", "accountant", "cashier"].includes(user.workspace.role)) {
+        throw new Error("Could not verify workspace access. Retry sign-in.");
+      }
+      if (user.workspace.role === "cashier" && view === "overview") router.replace("/app/pos");
       if (!user.testnet_allowed) { setMode("demo"); localStorage.setItem("shieldpay-mode", "demo"); }
       pinWorkspace(user.workspace?.id);
       setAccount(user);
-    }, failure => {
+    }).catch(failure => {
       if (!active) return;
       pinWorkspace(undefined);
       setAccount(null);
@@ -129,7 +135,7 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
       else if (!(failure instanceof ApiError && failure.status === 401)) setLoadingError(failure.message);
     });
     return () => { active = false; };
-  }, [router, authentication, publicView, loginRoute]);
+  }, [router, authentication, publicView, loginRoute, authAttempt, view]);
 
   const refresh = useCallback(async () => {
     const request = ++requestNumber.current;
@@ -149,7 +155,11 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
       previous.current = next; setWorkspace(next); setLoadingError("");
     } catch (failure) {
       if (request !== requestNumber.current) return;
-      if (failure instanceof ApiError && failure.status === 401) router.replace(loginRoute);
+      if (failure instanceof ApiError && failure.status === 401) {
+        pinWorkspace(undefined); setAccount(null); setWorkspace(undefined); router.replace(loginRoute);
+      } else if (failure instanceof ApiError && failure.status === 422 && range) {
+        setRange(undefined); notify(failure.message, true);
+      }
       else { setLoadingError((failure as Error).message); setWorkspace(undefined); }
     }
   }, [days, mode, notify, range, router, t, loginRoute]);
@@ -227,7 +237,7 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
     } catch (error) { notify((error as Error).message, true); } finally { setBusy(false); }
   };
   const logout = async () => {
-    try { await api("auth/logout", {}); setAccount(null); router.push("/login"); }
+    try { await api("auth/logout", {}); pinWorkspace(undefined); setAccount(null); setWorkspace(undefined); router.push("/login"); }
     catch (error) { notify((error as Error).message, true); }
   };
 
@@ -240,7 +250,10 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
     {languageSelect}
     <Button variant="ghost" onClick={changeTheme} aria-label={t("Switch theme", "Сменить тему")}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</Button>
   </div>;
-  if (view === "checkout" && token) return <>{publicTools}<Checkout key={token} token={token} t={t} notify={notify}/>{toastNode}</>;
+  if (view === "checkout" && token) return <>
+    <header className="site-header"><Link href="/" aria-label={t("ShieldPay home", "Главная ShieldPay", "ShieldPay басты беті")}><Brand/></Link>{publicTools}</header>
+    <Checkout key={token} token={token} t={t} notify={notify}/>{toastNode}
+  </>;
   if (view === "report" && token) return <>{publicTools}<Report key={token} token={token} t={t}/>{toastNode}</>;
   if (view === "store" && token) return <>{publicTools}<Storefront key={token} id={token} t={t}/>{toastNode}</>;
   if (authentication) return <div className="landing">
@@ -269,12 +282,20 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
     </nav>}</footer>{toastNode}
   </div>;
 
-  const role = account?.workspace?.role ?? "owner";
+  if (!account?.workspace) return <main className="auth-main">
+    {loadingError ? <section className="surface form-card">
+      <p role="alert" className="error">{loadingError}</p>
+      <Button onClick={() => setAuthAttempt(value => value + 1)}>{t("Retry", "Повторить")}</Button>
+      <Link href={loginRoute}>{t("Sign in", "Войти")}</Link>
+    </section> : <div className="skeleton" aria-busy="true">{t("Loading workspace…", "Загрузка кабинета…")}</div>}
+  </main>;
+  const role = account.workspace.role;
+  const canCreate = role === "owner" || role === "admin";
   const canOpen = (page: string) => {
     if (role === "owner" || page === "settings") return true;
     if (role === "cashier") return page === "pos";
-    if (role === "accountant") return ["overview", "analytics", "transactions", "assistant"].includes(page);
-    return !["wallet", "send", "privacy", "developer"].includes(page);
+    if (role === "accountant") return ["overview", "analytics", "transactions", "assistant", "invoices"].includes(page);
+    return role === "admin" && !["wallet", "send", "privacy", "developer"].includes(page);
   };
   const current = navigation.find(item => item.id === view) ?? navigation[0];
   const feature = { t, mode, notify };
@@ -288,7 +309,7 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
   return <div className={`app-layout ${collapsed ? "sidebar-collapsed" : ""}`}>
     {mobile && <button className="scrim" onClick={() => setMobile(false)} aria-label={t("Close menu", "Закрыть меню")}/>}
     <aside className={`sidebar ${mobile ? "sidebar-open" : ""}`}>
-      <Link href="/app/overview" className="sidebar-brand"><Brand/></Link>
+      <Link href={role === "cashier" ? "/app/pos" : "/app/overview"} className="sidebar-brand"><Brand/></Link>
       <div className="workspace-label"><span className="workspace-avatar">S</span><div><strong>{t("ShieldPay Workspace", "Кабинет ShieldPay")}</strong><small>{role !== "owner" ? account?.workspace?.name : account?.role === "member" ? t("Personal account", "Личный аккаунт") : t("Demo workspace", "Демо-пространство")}</small></div></div>
       <nav aria-label={t("Workspace navigation", "Навигация")}>
         <p>{t("WORKSPACE", "КАБИНЕТ")}</p>{menu(["overview","wallet","transactions","invoices","merchant","analytics","pos"])}
@@ -319,27 +340,27 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
       </header>
       <main>
         <div className="page-heading"><div><h1>{t(current.en,current.ru)}</h1><p>{t(...detail[view])}</p></div>
-          {view !== "invoices" && canOpen("invoices") && <Link href="/app/invoices" className={buttonClass("solid")}><Plus size={18}/>{t("New invoice", "Новый счёт")}</Link>}</div>
+          {view !== "invoices" && canCreate && <Link href="/app/invoices" className={buttonClass("solid")}><Plus size={18}/>{t("New invoice", "Новый счёт")}</Link>}</div>
         {loadingError && <p className="callout error" role="alert">{loadingError}<Button onClick={refresh}>{t("Retry", "Повторить")}</Button></p>}
-        {mode === "testnet" && account && !account.testnet_configured && !localWallet && <p className="callout"><CircleHelp size={18}/>{t("Shielded invoice tracking needs Zallet.", "Для отслеживания защищённых счетов нужен Zallet.")} <Link className="text-link" href="/app/wallet">{t("Open transparent Testnet wallet", "Открыть прозрачный кошелёк Testnet")}</Link></p>}
+        {mode === "testnet" && account && !account.testnet_configured && canOpen("wallet") && !localWallet && <p className="callout"><CircleHelp size={18}/>{t("Shielded invoice tracking needs Zallet.", "Для отслеживания защищённых счетов нужен Zallet.")} <Link className="text-link" href="/app/wallet">{t("Open transparent Testnet wallet", "Открыть прозрачный кошелёк Testnet")}</Link></p>}
         {!canOpen(view) ? <p className="callout">{t("Your workspace role does not allow this page.", "Ваша роль не даёт доступа к этой странице.", "Жұмыс кеңістігіндегі рөліңіз бұл бетке кіруге рұқсат бермейді.")} <Link className="text-link" href={role === "cashier" ? "/app/pos" : "/app/settings"}>{role === "cashier" ? t("Point of sale", "Касса") : t("Settings", "Настройки")}</Link></p> :
         !workspace && view !== "settings" ? <div className="loading-grid" aria-busy="true"><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/><div className="skeleton"/></div> :
           <motion.div className="page-content" key={view + mode} initial={reducedMotion ? false : {opacity:0,y:5}} animate={{opacity:1,y:0}} transition={{duration:.18}}>
           {workspace && <>
           {view === "overview" && account?.role === "demo" && mode === "demo" && <DemoGuide t={t}/>}
-          {["overview","analytics"].includes(view) && <Overview data={workspace} mode={mode} days={days} setDays={value => { setRange(undefined); setDays(value); }} range={range} setRange={setRange} balanceHidden={balanceHidden} t={t} analyticsOnly={view === "analytics"}/>}
-          {localWallet && <TestnetWallet t={t} notify={notify} />}
+          {["overview","analytics"].includes(view) && <Overview canOpenWallet={canOpen("wallet")} data={workspace} mode={mode} days={days} setDays={value => { setRange(undefined); setDays(value); }} range={range} setRange={setRange} balanceHidden={balanceHidden} t={t} analyticsOnly={view === "analytics"}/>}
+          {localWallet && <TestnetWallet balanceHidden={balanceHidden} t={t} notify={notify} />}
           {["invoices","receive"].includes(view) && !localWallet && <>
-            <InvoiceForm key={draftVersion} t={t} mode={mode} refresh={refresh} notify={notify} initial={prefill}/>
+            {canCreate && <InvoiceForm invoices={workspace.invoices} key={draftVersion} t={t} mode={mode} refresh={refresh} notify={notify} initial={prefill}/>}
             {view === "invoices" && <><label className="filter-label">{t("Search invoices", "Поиск счетов")}<input value={filter} onChange={e => setFilter(e.target.value)} placeholder={t("Title or recipient", "Название или получатель")}/></label>
-              <InvoiceTable t={t} notify={notify} refresh={refresh} invoices={workspace.invoices} filter={filter} qrDoctor={qrDoctor} duplicate={draft => {
+              <InvoiceTable t={t} notify={notify} refresh={refresh} invoices={workspace.invoices} filter={filter} readOnly={!canCreate} qrDoctor={qrDoctor} duplicate={draft => {
                 setPrefill(draft); setDraftVersion(value => value + 1); window.scrollTo({top: 0});
               }}/></>}
           </>}
           {view === "transactions" && <section className="surface transactions-card"><div className="panel-heading"><div><h2>{t("Transaction history", "История операций")}</h2><p>{t("Incoming and outgoing workspace activity.", "Входящие и исходящие операции.")}</p></div>
             <div className="action-row"><input value={filter} onChange={e => setFilter(e.target.value)} aria-label={t("Filter transactions", "Поиск операций")} placeholder={t("Search transactions", "Поиск операций")}/>
               <select value={direction} onChange={e => setDirection(e.target.value)} aria-label={t("Transaction direction", "Направление операции")}><option value="all">{t("All types", "Все типы")}</option><option value="in">{t("Incoming", "Входящие")}</option><option value="out">{t("Outgoing", "Исходящие")}</option></select>
-              <a className={buttonClass()} href={`/api/export.csv?mode=${mode}`}>CSV</a></div></div>
+              <ReportButton path={`export.csv?mode=${mode}`}>CSV</ReportButton></div></div>
             <Activity t={t} rows={workspace.transactions.filter(row => row.title.toLowerCase().includes(filter.toLowerCase()) &&
               (direction === "all" || row.amount.startsWith("-") === (direction === "out")))}/></section>}
           {view === "wallet" && !localWallet && <><section className="surface form-card max-form"><span className="icon-box gold"><Wallet size={22}/></span>
@@ -351,12 +372,12 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
             <InvoiceTable invoices={workspace.invoices.filter(invoice => invoice.status === "Confirming")} refresh={refresh} notify={notify} t={t}/></>}
           {view === "send" && !localWallet && <Send {...feature} updated={refresh}/>}
           {view === "privacy" && <Privacy {...feature}/>}
-          {view === "assistant" && <Assistant {...feature} prefill={fillInvoice} external={!!account?.assistant_external} locale={locale}/>}
+          {view === "assistant" && <Assistant {...feature} prefill={canCreate ? fillInvoice : undefined} external={!!account?.assistant_external} locale={locale}/>}
           {view === "merchant" && <><Merchant {...feature} prefill={fillInvoice}/>
             <InvoiceTable invoices={workspace.invoices.filter(invoice => invoice.store_id)} refresh={refresh} notify={notify} t={t}/></>}
           {view === "pos" && <Pos {...feature} invoices={workspace.invoices} refresh={refresh}/>}
           {view === "automation" && <Automation {...feature} prefill={fillInvoice} updated={refresh}/>}
-          {view === "developer" && <Developer {...feature} checkout={workspace.invoices[0]?.public_id} member={account?.role === "member"}/>}
+          {view === "developer" && <Developer {...feature} member={account?.role === "member"}/>}
           </>}
           {view === "settings" && <><section className="surface form-card max-form"><h2>{t("Preferences", "Предпочтения")}</h2>
             <div className="list-row"><strong>{t("Language", "Язык")}</strong>{languageSelect}</div>
@@ -369,14 +390,14 @@ export function ShieldPay({ view, token, qrDoctor = false }: { view: string; tok
       <footer className="app-footer"><span><ShieldCheck size={14}/> ShieldPay</span><span>{mode === "demo" ? t("Demo Mode · simulated data", "Demo Mode · симуляция") : "Zcash Testnet"}</span></footer>
     </div>
     <nav className="mobile-navigation" aria-label={t("Quick navigation", "Быстрая навигация")}>
-      {menu(["overview","wallet","invoices","merchant"])}
+      {menu(role === "cashier" ? ["pos","settings"] : ["overview","wallet","invoices","merchant"])}
       <button className="nav-link" aria-expanded={mobile} onClick={() => setMobile(!mobile)}><Menu size={17}/><span>{t("More", "Ещё")}</span></button>
     </nav>
     <dialog ref={dialog} className="command" onClose={() => setCommand(false)} onClick={e => { if (e.target === e.currentTarget) { const bounds = e.currentTarget.getBoundingClientRect(); if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) setCommand(false); } }}>
       <div className="command-search"><Search size={20}/><input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Search pages and invoices…", "Поиск страниц и счетов…")} aria-label={t("Global search", "Глобальный поиск")}/><Button variant="ghost" onClick={() => setCommand(false)}>Esc</Button></div>
       <div className="command-results">{navigation.filter(item => canOpen(item.id) && `${item.en} ${item.ru}`.toLowerCase().includes(search)).map(item => <Link key={item.id} href={`/app/${item.id}`} onClick={() => setCommand(false)}><item.icon size={17}/> {t(item.en,item.ru)}</Link>)}
         {matchingInvoices?.map(invoice => <Link key={invoice.public_id} href={`/checkout/${invoice.public_id}`} onClick={() => setCommand(false)}><FileText size={17}/> {invoice.title}<Status value={invoice.status} t={t}/></Link>)}
-        {search && !matchingInvoices?.length && !navigation.some(item => `${item.en} ${item.ru}`.toLowerCase().includes(search)) && <Empty title={t("No results", "Ничего не найдено")}/>}
+        {search && !matchingInvoices?.length && !navigation.some(item => canOpen(item.id) && `${item.en} ${item.ru}`.toLowerCase().includes(search)) && <Empty title={t("No results", "Ничего не найдено")}/>}
       </div>
     </dialog>
     {toastNode}
