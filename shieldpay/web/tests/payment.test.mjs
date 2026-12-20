@@ -20,9 +20,21 @@ test("merchant and public payer complete a Demo invoice and revoke a report", as
     await dashboard.goto(base);
     await dashboard.getByRole("button", { name: "Launch demo" }).click();
     await dashboard.getByRole("heading", { name: "Cash flow" }).waitFor();
+    const checkNavigation = async () => {
+      const sidebar = dashboard.getByRole("navigation", {name:"Workspace navigation"});
+      await sidebar.getByRole("link", {name:"Invoices", exact:true}).waitFor();
+      assert.equal(await sidebar.getByText(/^tools$/i).count(), 0);
+      for (const page of ["privacy", "assistant", "automation", "developer"]) {
+        assert.equal(await sidebar.locator(`a[href="/app/${page}"]`).count(), 0);
+      }
+    };
+    await checkNavigation();
     await dashboard.setViewportSize({ width: 320, height: 844 });
     assert.ok(await dashboard.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await dashboard.getByRole("navigation", {name:"Quick navigation"}).getByRole("link", {name:"Overview"}).waitFor();
+    await dashboard.getByRole("button", {name:"More", exact:true}).click();
+    await checkNavigation();
+    await dashboard.keyboard.press("Escape");
     await dashboard.setViewportSize({ width: 1280, height: 850 });
     await dashboard.locator(".recharts-area-curve").first().waitFor();
     await Promise.all([
@@ -92,7 +104,9 @@ test("merchant and public payer complete a Demo invoice and revoke a report", as
     await dashboard.getByRole("link", { name: "Transaction history", exact: true }).click();
     await dashboard.getByRole("row", { name: /Demo hosting/ }).getByText("-0.25 ZEC").waitFor();
 
-    await dashboard.getByRole("link", { name: "Privacy center", exact: true }).click();
+    await dashboard.keyboard.press("Control+k");
+    await dashboard.getByRole("textbox", {name:"Global search"}).fill("Privacy center");
+    await dashboard.getByRole("dialog").getByRole("link", {name:"Privacy center", exact:true}).click();
     await dashboard.getByRole("button", { name: "Create disclosure link" }).click();
     const reportLink = await dashboard.getByRole("textbox", { name: "Disclosure URL" }).inputValue();
     await checkout.goto(reportLink);
